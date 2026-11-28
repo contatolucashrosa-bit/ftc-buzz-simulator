@@ -8,6 +8,9 @@ import { robotPreset } from "../config/robotPresets";
 import type { AllianceScore } from "../scoring/scoring";
 import { previousBest, rankTeams, recordFromScore, saveRecord } from "../match/history";
 import { REPLAY_SECONDS } from "../game/replay";
+
+/** Pasta dos arquivos de marca; respeita a base do build (hospedagem em subpasta). */
+const BRAND = `${import.meta.env.BASE_URL}branding`;
 import { playAbortSound } from "../render/audio";
 
 /** Ícones da barra de ferramentas da partida (traço simples, herdam a cor do botão). */
@@ -502,16 +505,16 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
       const trophy = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 7h20v7h9v6c0 8-5 13-12 14-1 3-3 5-5 6v3h10v4H12v-4h10v-3c-2-1-4-3-5-6C10 33 5 28 5 20v-6h9V7Zm-5 11c0 5 2 8 6 10V18H9Zm30 0h-6v10c4-2 6-5 6-10Z"/></svg>`;
       showModal(
         `${redWon || blueWon ? finalConfetti() : ""}
-         <header class="final-topbar"><span class="final-mark"><img src="/branding/first-horizontal.png" alt="FIRST"><b>CANOPY</b></span><h2>${escapeHtml(options.matchLabel)}</h2><span class="final-game-mark"><img src="/branding/biobuzz-rtx-wordmark.svg" alt="BIOBUZZ apresentado por RTX"></span></header>
+         <header class="final-topbar"><span class="final-mark"><img src="${BRAND}/first-horizontal.png" alt="FIRST"><b>CANOPY</b></span><h2>${escapeHtml(options.matchLabel)}</h2><span class="final-game-mark"><img src="${BRAND}/biobuzz-rtx-wordmark.svg" alt="BIOBUZZ apresentado por RTX"></span></header>
          <main class="final-layout">
            <aside class="final-side red ${redWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("red")}</div><div class="final-rp"><span>RANKING POINTS · ${r.rankingPoints}</span><div>${resultRpHtml(r)}</div></div></aside>
            <section class="final-total red"><span>Vermelha</span><strong data-total="${r.total}">${r.total}</strong></section>
            <section class="final-total blue"><span>Azul</span><strong data-total="${b.total}">${b.total}</strong></section>
            <aside class="final-side blue ${blueWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("blue")}</div><div class="final-rp"><span>RANKING POINTS · ${b.rankingPoints}</span><div>${resultRpHtml(b)}</div></div></aside>
-           <section class="final-center">${finalResultRows(view)}<div class="final-match-rp"><span>${r.result === "win" ? 3 : r.result === "tie" ? 1 : 0}</span><strong>RP DE VITÓRIA / EMPATE</strong><span>${b.result === "win" ? 3 : b.result === "tie" ? 1 : 0}</span></div><button class="final-more" type="button" data-m="details">Ver detalhamento completo da partida</button></section>
+           <section class="final-center">${finalResultRows(view)}<div class="final-match-rp"><span>${r.result === "win" ? 3 : r.result === "tie" ? 1 : 0}</span><strong>RP DE VITÓRIA / EMPATE</strong><span>${b.result === "win" ? 3 : b.result === "tie" ? 1 : 0}</span></div><button class="final-more" type="button" data-m="details">Clique aqui<br>para mais detalhes</button></section>
          </main>
          <details class="final-extra" data-result-details><summary>Detalhamento completo</summary><div>${resultRows(view)}${view.fouls.length ? `<h3>Faltas registradas</h3><ul>${view.fouls.map((f) => `<li>${escapeHtml(f.clock)} — ${escapeHtml(f.rule)}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || r.total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${r.total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</div></details>
-         <footer class="final-footer"><span class="final-footer-brand"><img src="/branding/ftc-horizontal-reverse.svg" alt="FIRST Tech Challenge"></span><span class="final-event-name">${escapeHtml(options.eventName)} · placar local do Buzz Simulator</span><div class="actions">
+         <footer class="final-footer"><span class="final-footer-brand"><img src="${BRAND}/ftc-horizontal-reverse.svg" alt="FIRST Tech Challenge"></span><span class="final-event-name">${escapeHtml(options.eventName)} · placar local do Buzz Simulator</span><div class="actions">
            <button class="btn btn-primary" data-m="again">Jogar de novo</button>
            <button class="btn btn-secondary" data-m="replay">Ver replay (${REPLAY_SECONDS} s)</button>
            <button class="btn btn-secondary" data-m="ranking">Ranking</button>

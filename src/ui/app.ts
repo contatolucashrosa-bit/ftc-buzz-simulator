@@ -13,7 +13,8 @@ import { bindRanking, rankingHtml } from "./ranking";
 import { getProject, listProjects, opModeRef, parseOpModeRef, type HardwareUse } from "../java/project";
 import type { JavaOpModeRun, JavaSetup } from "../game/game";
 import { bindTeamRobots, teamRobotsHtml } from "./teamRobots";
-import { firstHtml, homeHtml } from "./home";
+import { bindHome, firstHtml, homeHtml } from "./home";
+import { THEME_LABEL, applyTheme, loadTheme, nextTheme, setSurface } from "./theme";
 import { BOT_LEVELS, type BotLevel } from "../game/bot";
 
 type Route = "home" | "setup" | "workshop" | "leaderboard" | "teamRobots" | "first" | "about";
@@ -76,6 +77,7 @@ export class App {
   constructor(private readonly root: HTMLElement) {}
 
   start(): void {
+    applyTheme(loadTheme());
     // Só em desenvolvimento: ?autoplay&quality=high&cam=driver abre direto no treino (capturas de tela sem clique)
     const query = new URLSearchParams(location.search);
     if (import.meta.env.DEV && query.has("autoplay")) {
@@ -117,6 +119,8 @@ export class App {
     };
     this.root.innerHTML = `${this.navHtml(route)}<main class="page" id="main">${pages[route]()}</main>${this.footerHtml()}`;
     this.bindNav();
+    setSurface(route === "home" || route === "first");
+    if (route === "home") this.cleanup = bindHome(this.root);
     if (route === "setup") this.bindSetup();
     if (route === "workshop") this.mountWorkshop();
     if (route === "leaderboard") bindRanking(this.root);
@@ -133,22 +137,30 @@ export class App {
   private navHtml(active: Route): string {
     return `
       <header class="topnav">
-        <a class="brand" href="#home" data-go="home">${ICON_BRAND}<span>${APP.name}</span></a>
+        <a class="brand" href="#home" data-go="home">${ICON_BRAND}<span>Buzz <b>Simulator</b></span></a>
         <nav aria-label="Principal">
           ${NAV.map(([r, label]) => `<button data-go="${r}" ${r === active ? 'aria-current="page"' : ""}>${label}</button>`).join("")}
         </nav>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Alternar tema (Sistema, Claro ou Escuro)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>${THEME_LABEL[loadTheme()]}</span></button>
+        <a class="ws-mini" href="${APP.partnerUrl}" target="_blank" rel="noopener" aria-label="${APP.partner}, abre westsharksftc.com"><img src="${import.meta.env.BASE_URL}branding/westsharks-mini.png" width="140" height="126" alt="${APP.partner}"></a>
       </header>`;
   }
 
   private bindNav(): void {
     this.root.querySelector(".brand")?.addEventListener("click", (e) => e.preventDefault());
+    const toggle = this.root.querySelector<HTMLElement>("[data-theme-toggle]");
+    toggle?.addEventListener("click", () => {
+      const next = nextTheme(loadTheme());
+      const label = toggle.querySelector("span");
+      if (label) label.textContent = THEME_LABEL[next];
+    });
   }
 
   private footerHtml(): string {
     return `
       <footer class="site-footer">
         <div class="inner">
-          <span>Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a>.</span>
+          <span class="community"><strong>Feito pela comunidade</strong>Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a>, por quem vive a <em>FIRST</em>® Tech Challenge.</span>
           <span>Licença ${APP.license} · v${APP.version} · Projeto independente, não afiliado à <em>FIRST</em>®.</span>
         </div>
       </footer>`;

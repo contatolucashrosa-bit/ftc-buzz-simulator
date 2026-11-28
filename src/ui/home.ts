@@ -1,93 +1,97 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
 // Página inicial e página "Conheça a FIRST": o simulador como porta de entrada para o FIRST® Tech Challenge.
-// Só texto e links para os sites oficiais; nenhum logotipo da FIRST é usado (exigem autorização).
+// A home usa o logo oficial da FIRST (arquivos do pacote de marca, sem alteração); o uso não indica afiliação (ver DISCLAIMER).
 import { DISCLAIMER } from "../config/app";
+import { clockAt, formatClock, matchDuration } from "../match/clock";
 
 const IMG = `${import.meta.env.BASE_URL}img`;
 
 /** Link externo que abre em outra aba. */
 const ext = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 
+const BRAND = `${import.meta.env.BASE_URL}branding`;
+
+const HEX = `<svg class="hv-hexes" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><polygon points="50,0 100,28 100,86 50,114 0,86 0,28"/><polygon points="150,0 200,28 200,86 150,114 100,86 100,28"/><polygon points="100,86 150,114 150,172 100,200 50,172 50,114"/></g></svg>`;
+
+const CARD_ICONS = {
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 4.5a2.5 2.5 0 0 1-4.3 1.1L15 16H9l-1.6 1.6a2.5 2.5 0 0 1-4.3-1.1l-1-4.5A5 5 0 0 1 7 6zm0 3v2H5v2h2v2h2v-2h2v-2H9V9zm9 1.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>`,
+  code: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 3 12l5.5 5 1.4-1.4L5.8 12l4.1-3.6zm7 0-1.4 1.4 4.1 3.6-4.1 3.6 1.4 1.4L21 12zM13 5l-2.1.4-1.9 14L11.1 19z"/></svg>`,
+  cad: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3 5.8 3.2L12 10.7 6.2 7.5zM5 9.2l6 3.3v6.6l-6-3.3zm8 9.9v-6.6l6-3.3v6.6z"/></svg>`,
+  rank: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.3A6 6 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A6 6 0 0 1 7.3 12H7a4 4 0 0 1-4-4V5h3zM5 7v1a2 2 0 0 0 2 2V7zm14 0h-2v3a2 2 0 0 0 2-2z"/></svg>`,
+};
+
 export function homeHtml(matchesPlayed: number): string {
   return `
-    <section class="home-hero">
-      <div class="home-hero-text">
-        <span class="home-kicker"><i></i> TEMPORADA <em>FIRST</em>® CANOPY · 2026—2027</span>
-        <h1>A arena é sua.<br><span>Jogue em equipe.</span></h1>
-        <p class="lead">Viva o desafio BIOBUZZ™ do FTC. Pilote robôs, dispute partidas com amigos, programe em Java e teste seu CAD — direto no navegador.</p>
-        <div class="actions">
-          <button class="btn btn-primary home-cta" data-go="setup"><span>Jogar agora</span><b aria-hidden="true">↗</b></button>
-          <button class="btn btn-secondary" data-play="practice">Entrar no treino livre</button>
+    <div class="hv">
+    <section class="hv-hero">
+      ${HEX.replace("hv-hexes", "hv-hexes hv-hexes-tr")}${HEX.replace("hv-hexes", "hv-hexes hv-hexes-bl")}<div class="hv-wedge" aria-hidden="true"></div>
+      <div class="hv-hero-grid">
+        <div class="hv-hero-text">
+          <span class="hv-badge"><i></i><span>Temporada <em>FIRST</em>® CANOPY 2026–2027 · <strong>BIOBUZZ™</strong></span></span>
+          <h1><span>Buzz</span><span class="hv-sim">Simulator</span></h1>
+          <p class="hv-lead">Simulador gratuito de <em>FIRST</em>® Tech Challenge, feito a partir da temporada <strong>BIOBUZZ™</strong>. Treine estratégia, pilote, programe em <strong>Java</strong> e monte o robô no CAD, direto do navegador.</p>
+          <div class="hv-actions"><button class="hv-btn hv-btn-main" data-go="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg><span>Jogar uma partida</span></button></div>
         </div>
-        <ul class="platforms home-platforms" aria-label="Plataformas compatíveis">
-          <li>Windows</li><li>macOS</li><li>Linux</li><li>Chromebook</li><li>Tablet</li><li><b>●</b> Offline após carregar</li>
-        </ul>
+        <figure class="hv-hud" aria-label="Prévia da arena do BIOBUZZ no simulador">
+          <i class="hv-br a"></i><i class="hv-br b"></i><i class="hv-br c"></i><i class="hv-br d"></i>
+          <div class="hv-timer" aria-hidden="true"><small data-hv-phase>TELEOP</small><span data-hv-clock>1:28</span></div>
+          <div class="hv-sc l" aria-hidden="true"><b class="rd">88</b><small>VERMELHA</small></div>
+          <div class="hv-sc r" aria-hidden="true"><small>AZUL</small><b class="bl">87</b></div>
+          <img src="${IMG}/arena-driver.jpg" width="1280" height="720" alt="Arena do BIOBUZZ no simulador: HIVE com as CELLS vermelhas e azuis, FLOWERS verdes e robôs no campo, dentro de um galpão com arquibancada e plateia">
+        </figure>
       </div>
-      <figure class="home-hero-shot">
-        <img src="${IMG}/arena-driver.jpg" width="1280" height="720" alt="Arena do BIOBUZZ no simulador: HIVE com as CELLS vermelhas e azuis, FLOWERS verdes e robôs no campo, dentro de um galpão com arquibancada e plateia">
-        <figcaption><span>SIMULAÇÃO DE PARTIDA</span><b>BIOBUZZ <i>2026—27</i></b><small>2 ALIANÇAS · 1 CAMPO · SUA ESTRATÉGIA</small></figcaption>
-        <span class="hero-corner" aria-hidden="true">FTC / 01</span>
-      </figure>
     </section>
 
-    <section class="home-proof" aria-label="Destaques do simulador">
-      <div><b>01</b><span><strong>Jogue com alguém</strong><small>Dupla local e modos contra bots</small></span></div>
-      <div><b>02</b><span><strong>Programe de verdade</strong><small>Java, TeamCode e AprilTag</small></span></div>
-      <div><b>03</b><span><strong>Crie seu robô</strong><small>CAD importado direto na arena</small></span></div>
-      <div><b>04</b><span><strong>Sem instalação</strong><small>Gratuito e pronto para navegador</small></span></div>
+    <section class="hv-sec" aria-labelledby="hv-modes-title">
+      <h2 id="hv-modes-title" class="hv-h2">Comece por aqui</h2>
+      <div class="hv-modes">
+        <article class="hv-card hv-k1">${CARD_ICONS.play}<h3>Jogar</h3><p>Partida completa com AUTO, TELEOP, placar oficial e robôs-bot como parceiro e adversários. Ou chame um amigo para o 2º controle.</p><button data-go="setup">Configurar partida</button></article>
+        <article class="hv-card hv-k2">${CARD_ICONS.code}<h3>Programar</h3><p>Importe a pasta ou o .zip do TeamCode e rode seus OpModes @Autonomous e @TeleOp, com telemetria e erros em português.</p><button data-go="workshop">Abrir a Oficina</button></article>
+        <article class="hv-card hv-k3">${CARD_ICONS.cad}<h3>Montar o robô</h3><p>Traga o CAD (GLB, STL ou STEP), confira o tamanho pelo R102 e jogue com o seu robô. Compartilhe com a equipe por arquivo.</p><button data-go="teamRobots">Robôs da equipe</button></article>
+        <article class="hv-card hv-k4">${CARD_ICONS.rank}<h3>Competir</h3><p>Ranking de qualificação deste aparelho, recordes e replay dos últimos 30 s. Junte os arquivos da turma num ranking só.</p><button data-go="leaderboard">Ver placares</button></article>
+      </div>
     </section>
 
-    <div class="home-section-heading"><div><span class="home-kicker">ESCOLHA SEU PRÓXIMO PASSO</span><h2 class="section-title">Do primeiro controle à partida completa.</h2></div><button class="text-link" data-go="first">Descubra a FIRST <b>↗</b></button></div>
-    <section class="mode-grid home-mode-grid" aria-label="Modos do simulador">
-      <article class="mode mode-play">
-        <span class="mode-index">01 / COMPETIR</span><h3>Entre na arena</h3>
-        <p>Configure um 1×1, chame alguém para a dupla local ou encare uma equipe de bots.</p>
-        <button class="btn btn-secondary btn-small" data-go="setup">Escolher formato <b>↗</b></button>
-      </article>
-      <article class="mode mode-code">
-        <span class="mode-index">02 / PROGRAMAR</span><h3>Teste seu código</h3>
-        <p>Rode OpModes Java do Android Studio e investigue sensores com telemetria e AprilTag.</p>
-        <button class="btn btn-secondary btn-small" data-go="workshop">Abrir a Oficina <b>↗</b></button>
-      </article>
-      <article class="mode mode-cad">
-        <span class="mode-index">03 / PROJETAR</span><h3>Construa sua máquina</h3>
-        <p>Importe o CAD, confira os limites do robô e pilote seu projeto dentro do campo.</p>
-        <button class="btn btn-secondary btn-small" data-go="teamRobots">Ver robôs da equipe <b>↗</b></button>
-      </article>
-      <article class="mode mode-rank">
-        <span class="mode-index">04 / EVOLUIR</span><h3>Veja seu progresso</h3>
-        <p>Revise resultados, compare estratégias e acompanhe o ranking salvo neste aparelho.</p>
-        <button class="btn btn-secondary btn-small" data-go="leaderboard">Abrir placares <b>↗</b></button>
-      </article>
-    </section>
-
-    <section class="feature-strip home-feature-strip" aria-label="Recursos de competição">
-      <div><strong>Fiel ao manual</strong><span>Pontuação, RANKING POINTS e faltas ligados às regras BIOBUZZ.</span></div>
-      <div><strong>Partida de verdade</strong><span>AUTO, transição, TELEOP, placar e replay no ritmo da competição.</span></div>
-      <div><strong>Seu computador, seus dados</strong><span>Sem conta ou servidor; projetos e resultados ficam no aparelho.</span></div>
-      <div><strong>Feito para aprender</strong><span>Do treino de pilotagem ao código do robô, no seu ritmo.</span></div>
-    </section>
-
-    <section class="season">
-      <figure><img src="${IMG}/arena-audience.jpg" width="1280" height="720" loading="lazy" alt="Vista da plateia: equipes de apicultores rosa e lavanda dos dois lados da arena, no piso de concreto do galpão"></figure>
+    <section class="hv-sec hv-season" aria-labelledby="hv-season-title">
       <div>
-        <h2>O desafio BIOBUZZ</h2>
+        <h2 id="hv-season-title" class="hv-h2">O desafio BIOBUZZ</h2>
         <p>Na temporada de biodiversidade, os robôs fazem o papel de polinizadores. Eles coletam POLLEN do chão e lançam na HIVE da aliança até ela virar (TIP). Também empilham elementos nas FLOWERS para dominá-las, e o HUMAN PLAYER entra com o NECTAR.</p>
-        <p>Duas alianças de dois robôs disputam cada partida de 2:38. Ganha quem combina pontos, estratégia e trabalho em equipe.</p>
-        <button class="btn btn-secondary btn-small" data-play="practice">Experimentar agora</button>
+        <p>Duas alianças de dois robôs disputam cada partida. O relógio do placar vai de 2:30 (AUTO e TELEOP) a zero, e a transição de 8 s entre os dois períodos tem contagem própria, o que dá 2:38 de partida corrida. Ganha quem combina pontos, estratégia e trabalho em equipe.</p>
       </div>
+      <figure><img src="${IMG}/arena-audience.jpg" width="1280" height="720" loading="lazy" alt="Vista da plateia: equipes de apicultores rosa e lavanda dos dois lados da arena, no piso de concreto do galpão"></figure>
     </section>
 
-    <section class="first-cta">
-      <div>
-        <span class="home-kicker">A TECNOLOGIA TAMBÉM É SOBRE PESSOAS</span>
-        <h2>O jogo termina. A inspiração continua.</h2>
-        <p>A <em>FIRST</em>® reúne jovens em equipes de robótica, ciência e tecnologia. Conheça os programas, encontre uma equipe e leve a curiosidade para o mundo real.</p>
+    <section class="hv-cta" aria-labelledby="hv-cta-title">
+      <div class="hv-cta-inner">
+        <div><h2 id="hv-cta-title" class="hv-h2">Gostou? Isso é só o começo.</h2><p>A <em>FIRST</em>® reúne estudantes do mundo todo em equipes de robótica, com mentores, competições e muita colaboração. No Brasil, os torneios são organizados pelo SESI. Que tal montar ou entrar numa equipe?</p></div>
+        <div class="hv-cta-side"><a class="hv-cta-logo" href="https://www.firstinspires.org" target="_blank" rel="noopener" aria-label="FIRST, abre firstinspires.org"><img src="${BRAND}/first-horizontal-rgb.png" width="520" height="136" alt="FIRST"></a><button class="hv-btn hv-btn-dark" data-go="first"><span>Conheça a <em>FIRST</em></span></button></div>
       </div>
-      <button class="btn btn-primary" data-go="first">Conheça a <em>FIRST</em></button>
     </section>
     ${matchesPlayed > 0 ? `<p class="hint">Partidas jogadas neste aparelho: <strong>${matchesPlayed}</strong>.</p>` : ""}
-    <p class="notice">${DISCLAIMER}</p>`;
+    <p class="notice">${DISCLAIMER}</p>
+    </div>`;
+}
+
+/**
+ * Cronômetro do HUD da página inicial: percorre a partida com o relógio oficial do simulador
+ * (AUTO e TELEOP contam a partir de 2:30, a transição tem 0:08 próprios). Para quem pede menos movimento, fica parado.
+ */
+export function bindHome(root: HTMLElement): () => void {
+  const phase = root.querySelector<HTMLElement>("[data-hv-phase]");
+  const clock = root.querySelector<HTMLElement>("[data-hv-clock]");
+  if (!phase || !clock) return () => {};
+  const labels = { pre: "PRONTO", auto: "AUTO", transition: "TRANSIÇÃO", teleop: "TELEOP", post: "FIM" } as const;
+  let elapsed = 70;
+  const tick = (): void => {
+    const state = clockAt(elapsed % matchDuration());
+    phase.textContent = labels[state.phase];
+    clock.textContent = formatClock(state.displaySeconds);
+    elapsed += 1;
+  };
+  tick();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const id = window.setInterval(tick, 1000);
+  return () => window.clearInterval(id);
 }
 
 export function firstHtml(): string {
