@@ -156,6 +156,15 @@ export class App {
 
   private setupHtml(): string {
     const p = this.prefs;
+    const matchFormat = p.partnerPlayer && p.botOpponents === 2
+      ? "duo-vs-bots"
+      : p.botPartner && p.botOpponents === 2
+        ? "team-vs-team"
+        : !p.botPartner && !p.partnerPlayer && p.botOpponents === 1
+          ? "solo-vs-one"
+          : !p.botPartner && !p.partnerPlayer && p.botOpponents === 0
+            ? "solo-practice"
+            : "solo-vs-two";
     const autoChoices = (Object.keys(AUTO_PROGRAMS) as AutoProgramId[])
       .map(
         (id) => `<label class="choice"><input type="radio" name="auto" value="${id}" ${!p.javaAuto && p.autoProgram === id ? "checked" : ""}>
@@ -188,18 +197,18 @@ export class App {
           <div data-imported-robots></div>
           <small>Variantes inspiradas nos starter bots públicos do BIOBUZZ. Os starter bots não pontuam na FLOWER: só tiram POLLEN dela.</small>
         </fieldset>
-        <fieldset class="field choices">
-          <legend>Robôs na partida</legend>
-          <label class="choice"><input type="radio" name="partner" value="bot" ${p.botPartner && !p.partnerPlayer ? "checked" : ""}><span>Parceiro bot na aliança vermelha<small>Coleta POLLEN, lança na sua HIVE e estaciona no fim.</small></span></label>
-          <label class="choice"><input type="radio" name="partner" value="player" ${p.partnerPlayer ? "checked" : ""}><span>2º jogador no mesmo computador<small>Teclado: I/K anda, J/L gira, H coleta, Y lança (mira automática), U usa a FLOWER. Ou o 2º controle conectado. No AUTO, o parceiro roda o programa do bot.</small></span></label>
-          <label class="choice"><input type="radio" name="partner" value="none" ${!p.botPartner && !p.partnerPlayer ? "checked" : ""}><span>Sem parceiro</span></label>
+        <fieldset class="field choices match-formats">
+          <legend>Formato da partida</legend>
+          <label class="choice"><input type="radio" name="match-format" value="solo-vs-one" ${matchFormat === "solo-vs-one" ? "checked" : ""}><span>1 × 1 · você contra um bot<small>Uma equipe humana contra um adversário automático. Número da sua equipe editável acima.</small></span></label>
+          <label class="choice"><input type="radio" name="match-format" value="duo-vs-bots" ${matchFormat === "duo-vs-bots" ? "checked" : ""}><span>Dupla local × 2 bots<small>Dois jogadores na aliança vermelha, cada um com seu controle, contra dois bots. A câmera Seguir robô divide a tela.</small></span></label>
+          <label class="choice"><input type="radio" name="match-format" value="solo-vs-two" ${matchFormat === "solo-vs-two" ? "checked" : ""}><span>1 jogador × 2 bots<small>Você joga com dois adversários automáticos e sem parceiro.</small></span></label>
+          <label class="choice"><input type="radio" name="match-format" value="team-vs-team" ${matchFormat === "team-vs-team" ? "checked" : ""}><span>Equipe bot × equipe bot<small>Um parceiro automático para treinar uma partida completa 2 × 2.</small></span></label>
+          <label class="choice"><input type="radio" name="match-format" value="solo-practice" ${matchFormat === "solo-practice" ? "checked" : ""}><span>Treino solo · campo livre<small>Sem parceiro e sem adversários automáticos.</small></span></label>
           <div class="field-row">
-            <label for="bot-opponents">Adversários azuis</label>
-            <select id="bot-opponents">${[0, 1, 2].map((n) => `<option value="${n}" ${p.botOpponents === n ? "selected" : ""}>${n === 0 ? "nenhum" : `${n} bot${n > 1 ? "s" : ""}`}</option>`).join("")}</select>
-            <label for="bot-level">Nível</label>
+            <label for="bot-level">Nível dos bots</label>
             <select id="bot-level">${(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => `<option value="${l}" ${p.botLevel === l ? "selected" : ""}>${BOT_LEVELS[l].label}</option>`).join("")}</select>
           </div>
-          <small>Os bots usam os starter bots (goBILDA, REV DUO e AndyMark). O HUMAN PLAYER azul também é do simulador.</small>
+          <small>Na dupla local, o controle 1 é o primeiro conectado e o controle 2 é o segundo. No AUTO, o robô do segundo jogador usa o programa autônomo padrão.</small>
         </fieldset>
         <fieldset class="field choices">
           <legend>Programa do AUTO</legend>
@@ -239,9 +248,9 @@ export class App {
         eventName: form.querySelector<HTMLInputElement>("#event")!.value.trim() || "Treino da equipe",
         ...readAutoChoice(form.querySelector<HTMLInputElement>('input[name="auto"]:checked')?.value, this.prefs.autoProgram),
         javaTeleop: form.querySelector<HTMLInputElement>('input[name="teleop"]:checked')?.value ?? "",
-        botPartner: form.querySelector<HTMLInputElement>('input[name="partner"]:checked')?.value === "bot",
-        partnerPlayer: form.querySelector<HTMLInputElement>('input[name="partner"]:checked')?.value === "player",
-        botOpponents: Number(form.querySelector<HTMLSelectElement>("#bot-opponents")!.value) as 0 | 1 | 2,
+        botPartner: form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value === "team-vs-team",
+        partnerPlayer: form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value === "duo-vs-bots",
+        botOpponents: ({ "solo-vs-one": 1, "duo-vs-bots": 2, "solo-vs-two": 2, "team-vs-team": 2, "solo-practice": 0 } as const)[form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value as "solo-vs-one" | "duo-vs-bots" | "solo-vs-two" | "team-vs-team" | "solo-practice"] ?? 1,
         botLevel: form.querySelector<HTMLSelectElement>("#bot-level")!.value as BotLevel,
         quality: form.querySelector<HTMLSelectElement>("#quality")!.value as Quality,
         launchIntervalS: clampInterval(Number(form.querySelector<HTMLInputElement>("#interval")!.value.replace(",", "."))),

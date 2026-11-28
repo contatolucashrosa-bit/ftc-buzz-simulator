@@ -69,12 +69,13 @@ The source of truth for the rules is the official *BIOBUZZ Competition Manual*, 
   - G421: PIN against the wall or another robot for more than 3 s (plus another MAJOR every 3 s).
 - **Robots:** an 18 × 18 in practice robot (mecanum) and variants inspired by the public starter bots (goBILDA, REV DUO, AndyMark), with measurements taken from their CAD.
 - **Bot robots:** a partner and up to 2 opponents (easy, medium or hard), with an automatic blue HUMAN PLAYER.
-- **Local second player:** the red partner can be driven by another person on the same computer or with a second gamepad.
+- **Match formats:** 1v1 against a bot, local duo against 2 bots, solo against 2 bots, bot team against bot team, and free practice. Your team number appears in the match.
+- **Local duo:** each player drives their own robot with a controller. In the Follow Robot camera, the screen splits and follows both robots; each player can adjust their own camera.
 - **Android Studio Java code in the match:** import TeamCode (folder or `.zip`) unchanged, including Pedro Pathing and RoadRunner; INIT, START and STOP follow the match, with telemetry in the HUD and compile errors in Portuguese.
 - **AprilTag vision:** the SDK's `VisionPortal` and `AprilTagProcessor` work with the robot's simulated camera. Tags 30–45 sit under the CELLS and follow the HIVE's tilt; `ftcPose`, `robotPose` and `metadata` come out as on the real robot.
 - **CAD Workshop:** imports GLB, STL and STEP (up to 40 MB in the browser), orients the model, checks R102 and stores it on the device.
 - **Team robots:** export and import robots as `.buzzrobot.zip`, with model, measurements, mechanisms and credit.
-- **Broadcast scoreboard** laid out like the event audience display, with *Broadcast*, *Large timer*, *Driver* and *Hidden* modes, a 3-2-1 countdown before the start, an animated result, **replay** of the last 30 s and an exportable local **ranking**.
+- **Broadcast scoreboard** and final screen inspired by your HTML, using the authorized FIRST, BIOBUZZ/RTX and FTC logos, category summary and detailed breakdown; **replay** of the last 30 s and an exportable local **ranking**.
 - **Event opening screen** when the site loads and a **compact in-match interface**: icon toolbar in the corner, controls and robot panel collapsed, resizable scoreboard.
 - **Industrial warehouse** modeled in Blender: concrete floor, corrugated steel, steel frame, containers, mezzanine and bleachers with an audience (High preset). DRIVE TEAMS and HUMAN PLAYERS as beekeepers in full suits (pink for red, lavender for blue), plus synthesized **sounds**. If you have FTC Live installed, `npm run sounds:ftclive` swaps them for the official match sounds (local copy, kept out of the repository).
 - **Arena built from the official CAD parts** (Medium and High presets): HIVE, frame and FLOWERS assembled in Blender from the AndyMark CAD, with the frame collision on the real geometry. The models are generated locally (`npm run field:parts` and `npm run field:models`, see `docs/visual-plan.md`) and stay out of the repository; without them, the game uses the parts generated in code.
@@ -183,7 +184,7 @@ The scoring engine does not depend on 3D: it takes a "snapshot" of the match and
 
 ## 🎮 Match flow
 
-On the **Play** screen the team picks its number, event, robot, AUTO program (sample or Java), partner (bot, second player or none), opponents and level. The match follows the manual:
+On the **Play** screen the team picks its number, event, robot, AUTO program (sample or Java), match format and bot level. Local formats include 1v1 against a bot, local duo against 2 bots, solo against 2 bots, bot team against bot team, and free practice. The match follows the manual:
 
 | Phase | Duration | Who is in control |
 | --- | --- | --- |
@@ -206,7 +207,7 @@ On the **Play** screen the team picks its number, event, robot, AUTO program (sa
 | Scoreboard: broadcast → large timer → driver → hidden | V | — |
 | "Follow robot" camera: orbit / tilt / zoom | drag the mouse / wheel / double click resets | right stick ↕ tilts; R3 + ↔ orbits |
 
-**Second player controls:** I/K drive, J/L turn, H intake, Y launch (automatic aim at the upper CELL), U uses the FLOWER. Or a second connected gamepad. With a second player and a Java TeleOp, gamepad1's keyboard A/B/X/Y buttons move to 1/2/3/4, and LB/RB to Z/X.
+**Second player controls:** ↑/↓ or I/K drive, ←/→ or J/L turn, H intake, Y launch (automatic aim at the upper CELL), U uses the FLOWER. Or connect a second gamepad; it is detected as controller 2. Only during a match in the Follow Robot camera, the screen splits and each half follows one robot; on controller 2, hold R3 and move the right stick to adjust its view. With a second player and a Java TeleOp, gamepad1's keyboard A/B/X/Y buttons move to 1/2/3/4, and LB/RB to Z/X.
 
 ---
 
@@ -274,7 +275,7 @@ The contents of `dist/` are a static site and can be published on any free host.
 ## ⚠️ Notices
 
 - Buzz Simulator is an **independent project, not affiliated with or endorsed by *FIRST*®**. *FIRST*®, *FIRST*® Tech Challenge and BIOBUZZ™ are registered trademarks of For Inspiration and Recognition of Science and Technology (*FIRST*).
-- No protected logo or asset is used. The 3D models and icons were recreated for this project; the colors follow *FIRST*'s official palette. The manual and the official CAD files are not redistributed.
+- The FIRST, BIOBUZZ/RTX and FTC logos used on the scoreboard came from the local FTC Live BIOBUZZ 2027 installation and are included with authorization confirmed by the author; see [public/branding/CREDITOS.md](public/branding/CREDITOS.md). Other FTC Live assets are not reused. The 3D models and remaining icons were recreated for this project; the colors follow *FIRST*'s official palette. The manual and official CAD files are not redistributed.
 - **Known limitations:**
   - the mass that tips the HIVE is not in the manual; the current value is a tunable assumption;
   - the exact position of the FLOWERS and zones was estimated from the manual's figures, until checked against the official CAD;

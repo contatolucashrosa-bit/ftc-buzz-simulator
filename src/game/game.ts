@@ -290,6 +290,7 @@ export class Game {
     );
     this.robot.onLaunch = () => this.sound.launch(this.pan(this.robot.group.position.x));
     this.createBots(options.bots);
+    this.stage.setSplitFollow(this.bots.some((bot) => bot.human));
     this.auto = new AutoRunner(options.mode === "match" ? buildAutoSteps(options.autoProgram) : []);
     this.stageElements();
     if (options.mode === "practice") this.started = true;
@@ -341,7 +342,7 @@ export class Game {
         for (const hive of Object.values(this.hives)) hive.syncVisual();
       },
       bots: () => this.bots.map((b) => ({ label: b.label, alliance: b.alliance, state: b.brain.currentState, hopper: b.robot.hopper.length, ...b.robot.pose() })),
-      followOrbit: () => ({ ...this.stage.followOrbit }),
+      followOrbit: () => ({ primary: { ...this.stage.followOrbit }, second: { ...this.stage.secondFollowOrbit }, split: this.stage.splitFollow }),
       sleeping: () => this.elements.elements.map((e) => e.body.isSleeping()),
       wakeAll: () => this.elements.elements.forEach((e) => e.body.wakeUp()),
       /** Colisores que ocupariam uma esfera de raio r (pol) centrada em (x, y, z). */
@@ -591,6 +592,7 @@ export class Game {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
+    this.stage.setSplitFollow(!paused && !this.finished && !this.replay && this.bots.some((bot) => bot.human));
     this.lastFrame = performance.now();
   }
 
@@ -628,6 +630,9 @@ export class Game {
       const second = this.controls.pollSecond();
       const prev = this.secondInput;
       this.secondInput = { ...second, launch: second.launch || !!prev?.launch, place: second.place || !!prev?.place };
+      if (this.stage.mode === "follow" && (second.cameraYaw || second.cameraPitch)) {
+        this.stage.adjustFollow(second.cameraYaw * 2.4 * realDt, second.cameraPitch * 1.6 * realDt, 0, true);
+      }
     }
     const input = this.controls.poll();
     this.lastControls = input;
@@ -679,7 +684,13 @@ export class Game {
     this.environment.update(this.paused || this.replay ? 0 : realDt, this.stage.camera.position);
     // a câmera do robô segue o modelo (no replay, a pose gravada)
     const g = this.robot.group;
-    this.stage.update({ position: g.position.clone(), heading: yawOf(g.quaternion) });
+    const secondRobot = this.bots.find((bot) => bot.human)?.robot;
+    const secondGroup = secondRobot?.group;
+    this.stage.update(
+      { position: g.position.clone(), heading: yawOf(g.quaternion) },
+      secondGroup ? { position: secondGroup.position.clone(), heading: yawOf(secondGroup.quaternion) } : undefined,
+      realDt,
+    );
     this.stage.render();
 
     if (now - this.lastViewAt > 100) {
@@ -1075,6 +1086,7 @@ export class Game {
 
   private finish(): void {
     this.finished = true;
+    this.stage.setSplitFollow(false);
     this.finalScore = computeScore(this.snapshot());
     this.callbacks.onFinished(this.view());
   }
@@ -1093,6 +1105,7 @@ export class Game {
   startReplay(): boolean {
     const frames = this.recorder.clip();
     if (frames.length < 2) return false;
+    this.stage.setSplitFollow(false);
     this.replay?.dispose();
     this.robot.setTrajectoryVisible(false);
     this.replay = new ReplayPlayer(frames, {
@@ -1111,6 +1124,7 @@ export class Game {
   stopReplay(): void {
     this.replay?.dispose();
     this.replay = null;
+    this.stage.setSplitFollow(!this.finished && !this.paused && this.bots.some((bot) => bot.human));
   }
 
   replayControl(action: { toggle?: true; seek?: number; speed?: number; restart?: true }): void {
@@ -1160,7 +1174,7 @@ export class Game {
       messages: this.messages.map((m) => m.text),
       fps: this.fps,
       settling: clock.phase === "post" && !this.finished,
-      hiveRect: this.stage.screenRect(HIVE_POINTS),
+      hiveRect: this.stage.splitFollow && this.stage.mode === "follow" ? null : this.stage.screenRect(HIVE_POINTS),
       teamNumber: this.options.teamNumber,
       teams: {
         red: [this.options.teamNumber, ...this.bots.filter((b) => b.alliance === "red").map((b) => b.label)],

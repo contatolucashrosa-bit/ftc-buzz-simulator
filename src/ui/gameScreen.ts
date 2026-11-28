@@ -2,7 +2,7 @@
 // Tela de jogo: canvas 3D + Score Overlay + HUD + pausa + resultado.
 import { Game, type GameOptions, type GameView } from "../game/game";
 import { recordMatchPlayed } from "../config/app";
-import { ICON_CELL, ICON_NECTAR, ICON_POLLINATOR, ICON_SWARM } from "./icons";
+import { ICON_CELL, ICON_NECTAR, ICON_POLLINATOR, ICON_ROBOT, ICON_SWARM } from "./icons";
 import { escapeHtml } from "./dom";
 import { robotPreset } from "../config/robotPresets";
 import type { AllianceScore } from "../scoring/scoring";
@@ -150,7 +150,7 @@ function revealResults(modal: HTMLElement, alreadyShown: boolean): void {
     modal.classList.add("revealed");
     return;
   }
-  const rows = [...modal.querySelectorAll<HTMLElement>(".result-table tbody tr")];
+  const rows = [...modal.querySelectorAll<HTMLElement>(".result-table tbody tr, .final-score-row")];
   rows.forEach((row, i) => row.style.setProperty("--i", String(i)));
   modal.classList.add("revealing");
   const totals = [...modal.querySelectorAll<HTMLElement>("[data-total]")];
@@ -195,6 +195,38 @@ function resultRows(view: GameView): string {
     <p><small>Pontuação conforme a Tabela 10-2 (p.89) do manual BIOBUZZ TU07.</small></p>`;
 }
 
+function finalResultRows(view: GameView): string {
+  const r = view.score.red;
+  const b = view.score.blue;
+  const row = (label: string, red: number, blue: number) =>
+    `<div class="final-score-row"><span class="red">${red}</span><strong>${label}</strong><span class="blue">${blue}</span></div>`;
+  return `<div class="final-score-table" aria-label="Resumo da pontuação final">
+    ${row("LEAVE & PARK", r.autoLeavePoints + r.autoParkPoints + r.teleopParkPoints, b.autoLeavePoints + b.autoParkPoints + b.teleopParkPoints)}
+    ${row("HIVE", r.autoHivePoints + r.teleopHivePoints + r.teleopCellPoints, b.autoHivePoints + b.teleopHivePoints + b.teleopCellPoints)}
+    ${row("FLOWER", r.teleopFlowerPoints, b.teleopFlowerPoints)}
+    ${row("GARDEN", r.teleopGardenPoints, b.teleopGardenPoints)}
+    ${row("FALTAS", r.foulPointsReceived, b.foulPointsReceived)}
+  </div>`;
+}
+
+function finalConfetti(): string {
+  return `<div class="final-confetti" aria-hidden="true">${Array.from({ length: 56 }, (_, i) => {
+    const hue = [7, 43, 188, 205, 278][i % 5];
+    const left = (i * 37 + 11) % 100;
+    const delay = -((i * 17) % 70) / 10;
+    const duration = 5 + (i % 7) * 0.43;
+    const size = 5 + (i % 4) * 2;
+    return `<i style="--x:${left}%;--delay:${delay}s;--duration:${duration}s;--size:${size}px;--hue:${hue}deg"></i>`;
+  }).join("")}</div>`;
+}
+
+function resultRpHtml(score: AllianceScore): string {
+  const matchRp = score.result === "win" ? 3 : score.result === "tie" ? 1 : 0;
+  const matchLabel = score.result === "win" ? "Vitória: 3 RP" : score.result === "tie" ? "Empate: 1 RP" : "Sem RP por resultado";
+  const resultIcon = `<div class="ov-icon ${matchRp ? "on" : ""}" title="${matchLabel}" aria-label="${matchLabel}">${ICON_ROBOT}<span class="ov-prog">${matchRp} RP</span></div>`;
+  return `${bonusHtml(score)}${resultIcon}`;
+}
+
 export async function mountGameScreen(root: HTMLElement, options: GameOptions, actions: GameScreenActions): Promise<() => void> {
   const isTouch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   const robot = robotPreset(options.robotPreset);
@@ -233,7 +265,7 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
           <div class="seg-buttons" role="group" aria-label="Escala do placar">
             ${OVERLAY_SCALES.map((s) => `<button type="button" data-scale="${s}">${String(s).replace(".", ",")}×</button>`).join("")}
           </div>
-          <p class="hint">Na câmera "Seguir robô": arraste para girar, use a roda para aproximar e dê dois cliques para voltar ao padrão. No controle: analógico direito (com R3 para girar).</p>
+          <p class="hint">Na câmera "Seguir robô", a dupla local vê um robô em cada metade da tela. Arraste ou use a roda sobre cada metade para ajustar a câmera correspondente. No segundo controle, segure R3 e mova o analógico direito.</p>
         </div>
         <button class="icon-btn" data-act="sound" aria-pressed="false" title="Som (M)" aria-label="Som (M)">${TOOL_ICONS.sound}</button>
         <button class="icon-btn" data-act="help" aria-expanded="false" title="Controles" aria-label="Mostrar os controles">${TOOL_ICONS.help}</button>
@@ -277,7 +309,7 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
           <tr><td>N</td><td>HUMAN PLAYER: NECTAR</td></tr>
           <tr><td>C · O · R · V · M</td><td>câmera · direção · reiniciar · placar · som</td></tr>
           <tr><td>Mouse</td><td>câmera do robô: arrastar gira, roda aproxima</td></tr>
-          <tr><td>Gamepad</td><td>analógicos, LT coleta, RT lança, ${flowerKey.button ? `RB ${flowerKey.button.toLowerCase()},` : ""} Y NECTAR; analógico direito ↕ inclina a câmera do robô, R3 + ↔ gira</td></tr>
+          <tr><td>Gamepad</td><td>analógicos, LT coleta, RT lança, ${flowerKey.button ? `RB ${flowerKey.button.toLowerCase()},` : ""} Y NECTAR; analógico direito ↕ inclina a câmera do robô, R3 + ↔ gira. No segundo controle, segure R3 para ajustar a visão do Jogador 2.</td></tr>
         </table>
       </div>
       <div class="touch ${isTouch ? "show" : ""}" data-touch>
@@ -310,8 +342,8 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
   const modal = q("[data-modal]");
   let game: Game | null = null;
 
-  const showModal = (html: string, bind: (el: HTMLElement) => void) => {
-    modal.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  const showModal = (html: string, bind: (el: HTMLElement) => void, kind: "default" | "final" = "default") => {
+    modal.innerHTML = `<div class="modal-backdrop${kind === "final" ? " final-result-backdrop" : ""}"><div class="modal${kind === "final" ? " final-result" : ""}" role="dialog" aria-modal="true"${kind === "final" ? ' aria-label="Resultado final da partida"' : ""}>${html}</div></div>`;
     bind(modal);
     modal.querySelector<HTMLElement>("button")?.focus();
   };
@@ -435,7 +467,7 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
       `<h2>${escapeHtml(options.matchLabel)}</h2>
        <p>O robô <strong>${escapeHtml(options.teamNumber)}</strong> está na posição de largada, com 4 POLLEN pré-carregados (G304).
        O AUTO dura 30 s e roda o programa escolhido; depois de 8 s de transição, você assume no TELEOP (2:00).</p>
-       ${options.bots && (options.bots.partner || options.bots.partnerPlayer || options.bots.opponents) ? `<p class="notice">Na arena: ${[options.bots.partnerPlayer && "parceiro pilotado pelo 2º jogador (I/J/K/L, H, Y, U ou 2º controle)", options.bots.partner && !options.bots.partnerPlayer && "1 parceiro bot", options.bots.opponents && `${options.bots.opponents} adversário${options.bots.opponents > 1 ? "s" : ""} bot`].filter(Boolean).join(" e ")}.</p>` : `<p class="notice">Treino solo: sem robôs-bot (ative na tela "Jogar").</p>`}
+       ${options.bots && (options.bots.partner || options.bots.partnerPlayer || options.bots.opponents) ? `<p class="notice">Na arena: ${[options.bots.partnerPlayer && "dupla local: controle 1 e controle 2 (setas ou I/J/K/L, H, Y, U no teclado)", options.bots.partner && !options.bots.partnerPlayer && "1 parceiro bot", options.bots.opponents && `${options.bots.opponents} adversário${options.bots.opponents > 1 ? "s" : ""} bot`].filter(Boolean).join(" e ")}. Só a câmera Seguir robô divide a tela durante a partida da dupla local.</p>` : `<p class="notice">Treino solo: sem robôs-bot (ative na tela "Jogar").</p>`}
        <div class="actions"><button class="btn btn-primary" data-m="go">Iniciar partida</button>
        <button class="btn btn-secondary" data-m="exit">Voltar</button></div>`,
       (el) => {
@@ -461,32 +493,44 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
     const showResults = () => {
       const r = view.score.red;
       const b = view.score.blue;
-      const headline = r.total > b.total ? "Vitória da aliança vermelha!" : r.total < b.total ? "Vitória da aliança azul" : "Empate";
-      const earned = [r.swarm.achieved && "SWARM", r.pollinator1.achieved && "POLLINATOR 1", r.pollinator2.achieved && "POLLINATOR 2", r.result === "win" && "Vitória (3)", r.result === "tie" && "Empate (1)"].filter(Boolean);
+      const redWon = r.total > b.total;
+      const blueWon = b.total > r.total;
+      const teamRows = (alliance: "red" | "blue") => view.teams[alliance].map((team) => {
+        const teamRank = ranking.find((row) => row.team === team)?.rank;
+        return `<div class="final-team"><span class="final-team-number">${escapeHtml(team)}</span><span class="final-team-rank">${teamRank ? `#${teamRank}` : "—"}</span><span class="final-team-trend" aria-label="Tendência não disponível">—</span></div>`;
+      }).join("") || `<div class="final-team"><span class="final-team-number">${alliance === "red" ? escapeHtml(options.teamNumber) : "—"}</span><span class="final-team-rank">—</span><span class="final-team-trend">—</span></div>`;
+      const trophy = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 7h20v7h9v6c0 8-5 13-12 14-1 3-3 5-5 6v3h10v4H12v-4h10v-3c-2-1-4-3-5-6C10 33 5 28 5 20v-6h9V7Zm-5 11c0 5 2 8 6 10V18H9Zm30 0h-6v10c4-2 6-5 6-10Z"/></svg>`;
       showModal(
-        `<div class="result-hero">
-           <div class="rh-alliance red ${r.total > b.total ? "winner" : ""}"><span>Vermelha · ${escapeHtml(options.teamNumber)}</span><strong data-total="${r.total}">${r.total}</strong></div>
-           <div class="rh-center"><h2>${headline}</h2>${best === null || r.total > best ? `<span class="rh-record">${best === null ? "Primeira partida registrada" : `Novo recorde! (antes: ${best})`}</span>` : `<span class="rh-sub">Recorde da equipe: ${best}</span>`}</div>
-           <div class="rh-alliance blue ${b.total > r.total ? "winner" : ""}"><span>Azul</span><strong data-total="${b.total}">${b.total}</strong></div>
-         </div>
-         <div class="rh-rp"><div class="ov-bonus">${bonusHtml(r)}</div><span><strong>${r.rankingPoints} RP</strong> ${earned.length ? escapeHtml(earned.join(" · ")) : "nenhum RP nesta partida"}</span></div>
-         ${resultRows(view)}
-         ${view.fouls.length ? `<h3>Faltas</h3><ul>${view.fouls.map((f) => `<li>${f.clock} — ${f.rule}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : ""}
-         ${position ? `<p class="rh-rank">Ranking de qualificação deste aparelho: <strong>${position.rank}º de ${ranking.length}</strong> · Ranking Score ${position.rankingScore.toFixed(2).replace(".", ",")} em ${position.matches} partida(s).</p>` : ""}
-         <div class="actions">
+        `${redWon || blueWon ? finalConfetti() : ""}
+         <header class="final-topbar"><span class="final-mark"><img src="/branding/first-horizontal.png" alt="FIRST"><b>CANOPY</b></span><h2>${escapeHtml(options.matchLabel)}</h2><span class="final-game-mark"><img src="/branding/biobuzz-rtx-wordmark.svg" alt="BIOBUZZ apresentado por RTX"></span></header>
+         <main class="final-layout">
+           <aside class="final-side red ${redWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("red")}</div><div class="final-rp"><span>RANKING POINTS · ${r.rankingPoints}</span><div>${resultRpHtml(r)}</div></div></aside>
+           <section class="final-total red"><span>Vermelha</span><strong data-total="${r.total}">${r.total}</strong></section>
+           <section class="final-total blue"><span>Azul</span><strong data-total="${b.total}">${b.total}</strong></section>
+           <aside class="final-side blue ${blueWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("blue")}</div><div class="final-rp"><span>RANKING POINTS · ${b.rankingPoints}</span><div>${resultRpHtml(b)}</div></div></aside>
+           <section class="final-center">${finalResultRows(view)}<div class="final-match-rp"><span>${r.result === "win" ? 3 : r.result === "tie" ? 1 : 0}</span><strong>RP DE VITÓRIA / EMPATE</strong><span>${b.result === "win" ? 3 : b.result === "tie" ? 1 : 0}</span></div><button class="final-more" type="button" data-m="details">Ver detalhamento completo da partida</button></section>
+         </main>
+         <details class="final-extra" data-result-details><summary>Detalhamento completo</summary><div>${resultRows(view)}${view.fouls.length ? `<h3>Faltas registradas</h3><ul>${view.fouls.map((f) => `<li>${escapeHtml(f.clock)} — ${escapeHtml(f.rule)}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || r.total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${r.total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</div></details>
+         <footer class="final-footer"><span class="final-footer-brand"><img src="/branding/ftc-horizontal-reverse.svg" alt="FIRST Tech Challenge"></span><span class="final-event-name">${escapeHtml(options.eventName)} · placar local do Buzz Simulator</span><div class="actions">
            <button class="btn btn-primary" data-m="again">Jogar de novo</button>
            <button class="btn btn-secondary" data-m="replay">Ver replay (${REPLAY_SECONDS} s)</button>
            <button class="btn btn-secondary" data-m="ranking">Ranking</button>
            <button class="btn btn-secondary" data-m="exit">Início</button>
-         </div>`,
+         </div></footer>`,
         (el) => {
           el.querySelector('[data-m="again"]')!.addEventListener("click", () => actions.restart(options));
           el.querySelector('[data-m="replay"]')!.addEventListener("click", () => openReplay(showResults));
+          el.querySelector('[data-m="details"]')!.addEventListener("click", () => {
+            const details = el.querySelector<HTMLDetailsElement>("[data-result-details]")!;
+            details.open = true;
+            details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
           revealResults(el.querySelector<HTMLElement>(".modal")!, resultsRevealed);
           resultsRevealed = true;
           el.querySelector('[data-m="ranking"]')!.addEventListener("click", () => actions.openRanking());
           el.querySelector('[data-m="exit"]')!.addEventListener("click", () => actions.exitToHome());
         },
+        "final",
       );
     };
     showResults();

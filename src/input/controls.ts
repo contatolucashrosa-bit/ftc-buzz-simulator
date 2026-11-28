@@ -9,6 +9,8 @@ export interface SecondPlayerState {
   intakeHeld: boolean;
   launch: boolean;
   place: boolean;
+  cameraYaw: number;
+  cameraPitch: number;
 }
 
 export interface ControlState {
@@ -57,6 +59,7 @@ export class Controls {
   private readonly pressed = new Set<string>();
   private prevPad: boolean[] = [];
   private prevPad2: boolean[] = [];
+  private secondPlayerActive = false;
   private touch = { moveX: 0, moveY: 0, turn: 0, intake: false, edges: new Set<EdgeAction>() };
   private readonly cleanup: Array<() => void> = [];
 
@@ -134,18 +137,21 @@ export class Controls {
   }
 
   /**
-   * 2º jogador: teclado I/K (frente/ré), J/L (girar), H (coletar), Y (lançar), U (FLOWER), ou o 2º controle.
+   * 2º jogador: setas ou I/K (frente/ré), setas ou J/L (girar), H (coletar), Y (lançar), U (FLOWER), ou o 2º controle.
    * Chamar antes de `poll()`, que limpa as teclas recém-apertadas.
    */
   pollSecond(): SecondPlayerState {
+    this.secondPlayerActive = true;
     const key = (code: string) => this.down.has(code);
     const state: SecondPlayerState = {
-      forward: (key("KeyI") ? 1 : 0) - (key("KeyK") ? 1 : 0),
+      forward: (key("KeyI") || key("ArrowUp") ? 1 : 0) - (key("KeyK") || key("ArrowDown") ? 1 : 0),
       strafe: 0,
-      turn: (key("KeyJ") ? 1 : 0) - (key("KeyL") ? 1 : 0),
+      turn: (key("KeyJ") || key("ArrowLeft") ? 1 : 0) - (key("KeyL") || key("ArrowRight") ? 1 : 0),
       intakeHeld: key("KeyH"),
       launch: this.pressed.has("KeyY"),
       place: this.pressed.has("KeyU"),
+      cameraYaw: 0,
+      cameraPitch: 0,
     };
     const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
     const pad = pads[1];
@@ -154,7 +160,12 @@ export class Controls {
       const padEdge = (i: number) => b(i) && !this.prevPad2[i];
       state.forward += -dz(pad.axes[1] ?? 0);
       state.strafe += -dz(pad.axes[0] ?? 0);
-      state.turn += -dz(pad.axes[2] ?? 0);
+      if (b(11)) {
+        state.cameraYaw = -dz(pad.axes[2] ?? 0);
+        state.cameraPitch = -dz(pad.axes[3] ?? 0);
+      } else {
+        state.turn += -dz(pad.axes[2] ?? 0);
+      }
       state.intakeHeld ||= b(6) || b(4);
       state.launch ||= padEdge(7);
       state.place ||= padEdge(5);
@@ -176,8 +187,8 @@ export class Controls {
     let moveY = (key("KeyW") ? 1 : 0) - (key("KeyS") ? 1 : 0) + this.touch.moveY;
     let turn = (key("KeyQ") ? 1 : 0) - (key("KeyE") ? 1 : 0) + this.touch.turn;
     let intakeHeld = key("Space") || this.touch.intake;
-    let speedDelta = (key("ArrowUp") ? 1 : 0) - (key("ArrowDown") ? 1 : 0);
-    let pitchDelta = (key("ArrowRight") ? 1 : 0) - (key("ArrowLeft") ? 1 : 0);
+    let speedDelta = this.secondPlayerActive ? 0 : (key("ArrowUp") ? 1 : 0) - (key("ArrowDown") ? 1 : 0);
+    let pitchDelta = this.secondPlayerActive ? 0 : (key("ArrowRight") ? 1 : 0) - (key("ArrowLeft") ? 1 : 0);
 
     const state: ControlState = {
       moveX: 0,

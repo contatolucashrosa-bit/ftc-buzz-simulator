@@ -1,7 +1,7 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
 // Página inicial e página "Conheça a FIRST": o simulador como porta de entrada para o FIRST® Tech Challenge.
 // Só texto e links para os sites oficiais; nenhum logotipo da FIRST é usado (exigem autorização).
-import { APP, DISCLAIMER } from "../config/app";
+import { DISCLAIMER } from "../config/app";
 
 const IMG = `${import.meta.env.BASE_URL}img`;
 
@@ -12,52 +12,60 @@ export function homeHtml(matchesPlayed: number): string {
   return `
     <section class="home-hero">
       <div class="home-hero-text">
-        <span class="badge">Temporada <em>FIRST</em>® CANOPY 2026-2027 · BIOBUZZ™</span>
-        <h1>${APP.name.replace(/(\S+)$/, "<span>$1</span>")}</h1>
-        <p class="lead">Simulador gratuito de <em>FIRST</em>® Tech Challenge, feito a partir da temporada BIOBUZZ™. Treine estratégia, pilote, programe em Java e monte o robô no CAD, direto do navegador, e descubra o que é fazer parte de uma equipe de robótica.</p>
+        <span class="home-kicker"><i></i> TEMPORADA <em>FIRST</em>® CANOPY · 2026—2027</span>
+        <h1>A arena é sua.<br><span>Jogue em equipe.</span></h1>
+        <p class="lead">Viva o desafio BIOBUZZ™ do FTC. Pilote robôs, dispute partidas com amigos, programe em Java e teste seu CAD — direto no navegador.</p>
         <div class="actions">
-          <button class="btn btn-primary" data-go="setup">Jogar uma partida</button>
-          <button class="btn btn-secondary" data-play="practice">Treino livre</button>
-          <button class="btn btn-ghost" data-go="first">Conheça a <em>FIRST</em></button>
+          <button class="btn btn-primary home-cta" data-go="setup"><span>Jogar agora</span><b aria-hidden="true">↗</b></button>
+          <button class="btn btn-secondary" data-play="practice">Entrar no treino livre</button>
         </div>
-        <ul class="platforms" aria-label="Funciona em">
-          <li>Windows</li><li>macOS</li><li>Linux</li><li>Chromebook</li><li>Tablet</li><li>Offline</li>
+        <ul class="platforms home-platforms" aria-label="Plataformas compatíveis">
+          <li>Windows</li><li>macOS</li><li>Linux</li><li>Chromebook</li><li>Tablet</li><li><b>●</b> Offline após carregar</li>
         </ul>
       </div>
       <figure class="home-hero-shot">
         <img src="${IMG}/arena-driver.jpg" width="1280" height="720" alt="Arena do BIOBUZZ no simulador: HIVE com as CELLS vermelhas e azuis, FLOWERS verdes e robôs no campo, dentro de um galpão com arquibancada e plateia">
+        <figcaption><span>SIMULAÇÃO DE PARTIDA</span><b>BIOBUZZ <i>2026—27</i></b><small>2 ALIANÇAS · 1 CAMPO · SUA ESTRATÉGIA</small></figcaption>
+        <span class="hero-corner" aria-hidden="true">FTC / 01</span>
       </figure>
     </section>
 
-    <section class="feature-strip" aria-label="Destaques">
-      <div><strong>Regras do manual</strong><span>Pontuação, RANKING POINTS e faltas automáticas citando a regra.</span></div>
-      <div><strong>Java de verdade</strong><span>O TeamCode do Android Studio roda sem mudanças, com AprilTag.</span></div>
-      <div><strong>Sem instalar nada</strong><span>Sem conta e sem servidor; funciona offline depois do 1º acesso.</span></div>
-      <div><strong>Gratuito</strong><span>Código aberto (MIT), feito para escolas e equipes.</span></div>
+    <section class="home-proof" aria-label="Destaques do simulador">
+      <div><b>01</b><span><strong>Jogue com alguém</strong><small>Dupla local e modos contra bots</small></span></div>
+      <div><b>02</b><span><strong>Programe de verdade</strong><small>Java, TeamCode e AprilTag</small></span></div>
+      <div><b>03</b><span><strong>Crie seu robô</strong><small>CAD importado direto na arena</small></span></div>
+      <div><b>04</b><span><strong>Sem instalação</strong><small>Gratuito e pronto para navegador</small></span></div>
     </section>
 
-    <h2 class="section-title">Comece por aqui</h2>
-    <section class="mode-grid" aria-label="Modos">
+    <div class="home-section-heading"><div><span class="home-kicker">ESCOLHA SEU PRÓXIMO PASSO</span><h2 class="section-title">Do primeiro controle à partida completa.</h2></div><button class="text-link" data-go="first">Descubra a FIRST <b>↗</b></button></div>
+    <section class="mode-grid home-mode-grid" aria-label="Modos do simulador">
       <article class="mode mode-play">
-        <h3>Jogar</h3>
-        <p>Partida completa com AUTO, TELEOP, placar oficial e robôs-bot como parceiro e adversários. Ou chame um amigo para o 2º controle.</p>
-        <button class="btn btn-secondary btn-small" data-go="setup">Configurar partida</button>
+        <span class="mode-index">01 / COMPETIR</span><h3>Entre na arena</h3>
+        <p>Configure um 1×1, chame alguém para a dupla local ou encare uma equipe de bots.</p>
+        <button class="btn btn-secondary btn-small" data-go="setup">Escolher formato <b>↗</b></button>
       </article>
       <article class="mode mode-code">
-        <h3>Programar</h3>
-        <p>Importe a pasta ou o .zip do TeamCode e rode seus OpModes @Autonomous e @TeleOp, com telemetria e erros em português.</p>
-        <button class="btn btn-secondary btn-small" data-go="workshop">Abrir a Oficina</button>
+        <span class="mode-index">02 / PROGRAMAR</span><h3>Teste seu código</h3>
+        <p>Rode OpModes Java do Android Studio e investigue sensores com telemetria e AprilTag.</p>
+        <button class="btn btn-secondary btn-small" data-go="workshop">Abrir a Oficina <b>↗</b></button>
       </article>
       <article class="mode mode-cad">
-        <h3>Montar o robô</h3>
-        <p>Traga o CAD (GLB, STL ou STEP), confira o tamanho pelo R102 e jogue com o seu robô. Compartilhe com a equipe por arquivo.</p>
-        <button class="btn btn-secondary btn-small" data-go="teamRobots">Robôs da equipe</button>
+        <span class="mode-index">03 / PROJETAR</span><h3>Construa sua máquina</h3>
+        <p>Importe o CAD, confira os limites do robô e pilote seu projeto dentro do campo.</p>
+        <button class="btn btn-secondary btn-small" data-go="teamRobots">Ver robôs da equipe <b>↗</b></button>
       </article>
       <article class="mode mode-rank">
-        <h3>Competir</h3>
-        <p>Ranking de qualificação deste aparelho, recordes e replay dos últimos 30 s. Junte os arquivos da turma num ranking só.</p>
-        <button class="btn btn-secondary btn-small" data-go="leaderboard">Ver placares</button>
+        <span class="mode-index">04 / EVOLUIR</span><h3>Veja seu progresso</h3>
+        <p>Revise resultados, compare estratégias e acompanhe o ranking salvo neste aparelho.</p>
+        <button class="btn btn-secondary btn-small" data-go="leaderboard">Abrir placares <b>↗</b></button>
       </article>
+    </section>
+
+    <section class="feature-strip home-feature-strip" aria-label="Recursos de competição">
+      <div><strong>Fiel ao manual</strong><span>Pontuação, RANKING POINTS e faltas ligados às regras BIOBUZZ.</span></div>
+      <div><strong>Partida de verdade</strong><span>AUTO, transição, TELEOP, placar e replay no ritmo da competição.</span></div>
+      <div><strong>Seu computador, seus dados</strong><span>Sem conta ou servidor; projetos e resultados ficam no aparelho.</span></div>
+      <div><strong>Feito para aprender</strong><span>Do treino de pilotagem ao código do robô, no seu ritmo.</span></div>
     </section>
 
     <section class="season">
@@ -72,8 +80,9 @@ export function homeHtml(matchesPlayed: number): string {
 
     <section class="first-cta">
       <div>
-        <h2>Gostou? Isso é só o começo.</h2>
-        <p>A <em>FIRST</em>® reúne estudantes do mundo todo em equipes de robótica, com mentores, competições e muita colaboração. No Brasil, os torneios são organizados pelo SESI. Que tal montar ou entrar numa equipe?</p>
+        <span class="home-kicker">A TECNOLOGIA TAMBÉM É SOBRE PESSOAS</span>
+        <h2>O jogo termina. A inspiração continua.</h2>
+        <p>A <em>FIRST</em>® reúne jovens em equipes de robótica, ciência e tecnologia. Conheça os programas, encontre uma equipe e leve a curiosidade para o mundo real.</p>
       </div>
       <button class="btn btn-primary" data-go="first">Conheça a <em>FIRST</em></button>
     </section>

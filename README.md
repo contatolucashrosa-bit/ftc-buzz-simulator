@@ -69,12 +69,13 @@ A fonte da verdade das regras é o manual oficial *BIOBUZZ Competition Manual*, 
   - G421: PIN contra a parede ou outro robô por mais de 3 s (e outra MAJOR a cada 3 s).
 - **Robôs:** robô de treino 18 × 18 pol (mecanum) e variantes inspiradas nos starter bots públicos (goBILDA, REV DUO, AndyMark), com medidas tiradas do CAD.
 - **Robôs-bot:** parceiro e até 2 adversários (fácil, médio ou difícil), com HUMAN PLAYER azul automático.
-- **2º jogador local:** o parceiro vermelho pode ser pilotado por outra pessoa no mesmo computador ou pelo 2º controle.
+- **Formatos de partida:** 1 × 1 contra bot, dupla local contra 2 bots, jogador solo contra 2 bots, equipe de bots contra equipe de bots e treino livre. O número da sua equipe aparece na partida.
+- **Dupla local:** cada jogador pilota seu próprio robô com um controle. Na câmera "Seguir robô", a tela se divide e acompanha os dois; cada jogador ajusta sua própria câmera.
 - **Código Java do Android Studio na partida:** importe o TeamCode (pasta ou `.zip`) sem mudar nada, com Pedro Pathing e RoadRunner; INIT, START e STOP seguem a partida, com telemetria no HUD e erros de compilação em português.
 - **Visão com AprilTag:** `VisionPortal` e `AprilTagProcessor` do SDK funcionam com a câmera simulada do robô. As tags 30–45 ficam sob as CELLS e acompanham a inclinação da HIVE; `ftcPose`, `robotPose` e `metadata` vêm como no robô real.
 - **Oficina de CAD:** importa GLB, STL e STEP (até 40 MB no navegador), orienta o modelo, confere o R102 e guarda no aparelho.
 - **Robôs da equipe:** exporta e importa robôs como `.buzzrobot.zip`, com modelo, medidas, mecanismos e crédito.
-- **Placar de transmissão** no layout da tela de plateia dos eventos, com modos *Transmissão*, *Cronômetro grande*, *Piloto* e *Oculto*, contagem 3-2-1 antes da largada, resultado animado, **replay** dos últimos 30 s e **ranking** local exportável.
+- **Placar de transmissão** e tela final inspirada no seu HTML, com os logos FIRST, BIOBUZZ/RTX e FTC autorizados, resumo por categoria e detalhamento; **replay** dos últimos 30 s e **ranking** local exportável.
 - **Abertura de evento** ao entrar no site e **interface compacta** na partida: barra de ícones no canto, controles e painel do robô recolhidos, placar redimensionável.
 - **Galpão industrial** modelado no Blender: piso de concreto, chapa ondulada, estrutura de aço, containers, mezanino e arquibancada com plateia (preset Alto). DRIVE TEAMS e HUMAN PLAYERS como apicultores de macacão (rosa na vermelha, lavanda na azul), além de **sons** sintetizados. Quem tem o FTC Live instalado pode trocar os sons sintetizados pelos da partida oficial com `npm run sounds:ftclive` (cópia local, fora do repositório).
 - **Arena com as peças do CAD oficial** (presets Médio e Alto): HIVE, estrutura e FLOWERS montadas no Blender a partir do CAD da AndyMark, com a colisão da estrutura na geometria real. Os modelos são gerados localmente (`npm run field:parts` e `npm run field:models`, ver `docs/visual-plan.md`) e ficam fora do repositório; sem eles, o jogo usa as peças geradas no código.
@@ -183,7 +184,7 @@ O motor de pontuação não depende do 3D: recebe um "retrato" da partida e devo
 
 ## 🎮 Dinâmica da partida
 
-Na tela **Jogar** a equipe escolhe número, evento, robô, programa do AUTO (de exemplo ou Java), parceiro (bot, 2º jogador ou nenhum), adversários e nível. A partida segue o manual:
+Na tela **Jogar** a equipe escolhe número, evento, robô, programa do AUTO (de exemplo ou Java), formato de partida e nível dos bots. Os formatos locais disponíveis são 1 × 1 contra bot, dupla local contra 2 bots, jogador solo contra 2 bots, equipe bot contra equipe bot e treino livre. A partida segue o manual:
 
 | Fase | Duração | Quem controla |
 | --- | --- | --- |
@@ -206,7 +207,7 @@ Na tela **Jogar** a equipe escolhe número, evento, robô, programa do AUTO (de 
 | Placar: transmissão → cronômetro grande → piloto → oculto | V | — |
 | Câmera "Seguir robô": girar / inclinar / aproximar | arrastar o mouse / roda / duplo clique volta ao padrão | analógico direito ↕ inclina; R3 + ↔ gira |
 
-**Controles do 2º jogador:** I/K anda, J/L gira, H coleta, Y lança (mira automática na CELL de cima), U usa a FLOWER. Ou o 2º controle conectado. Com 2º jogador e TeleOp em Java, os botões A/B/X/Y do gamepad1 no teclado passam para 1/2/3/4, e LB/RB para Z/X.
+**Controles do 2º jogador:** ↑/↓ ou I/K anda, ←/→ ou J/L gira, H coleta, Y lança (mira automática na CELL de cima), U usa a FLOWER. Ou conecte um segundo controle: ele é detectado como o controle 2. Só na câmera "Seguir robô" durante a partida, a tela divide e cada metade acompanha um robô; no controle 2, segure R3 e mova o analógico direito para ajustar sua visão. Com 2º jogador e TeleOp em Java, os botões A/B/X/Y do gamepad1 no teclado passam para 1/2/3/4, e LB/RB para Z/X.
 
 ---
 
@@ -274,7 +275,7 @@ O conteúdo de `dist/` é um site estático e pode ser publicado em qualquer hos
 ## ⚠️ Avisos
 
 - O Buzz Simulator é um **projeto independente, sem afiliação nem endosso da *FIRST*®**. *FIRST*®, *FIRST*® Tech Challenge e BIOBUZZ™ são marcas registradas da For Inspiration and Recognition of Science and Technology (*FIRST*).
-- Nenhum logotipo ou asset protegido é usado. Os modelos 3D e os ícones foram recriados para este projeto; as cores seguem a paleta oficial da *FIRST*. O manual e os CADs oficiais não são redistribuídos.
+- Os logos FIRST, BIOBUZZ/RTX e FTC usados no placar foram obtidos da instalação local do FTC Live BIOBUZZ 2027 e incluídos com autorização confirmada pelo autor; consulte [public/branding/CREDITOS.md](public/branding/CREDITOS.md). Não reutilizamos os demais assets do FTC Live. Os modelos 3D e os demais ícones foram recriados para este projeto; as cores seguem a paleta oficial da *FIRST*. O manual e os CADs oficiais não são redistribuídos.
 - **Limitações conhecidas:**
   - a massa que faz a HIVE virar não consta no manual; o valor atual é uma suposição calibrável;
   - a posição exata das FLOWERS e zonas foi estimada pelas figuras do manual, até a conferência com o CAD oficial;

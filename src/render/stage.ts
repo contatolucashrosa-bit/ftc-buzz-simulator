@@ -49,14 +49,18 @@ export const QUALITY_SETTINGS: Record<Quality, { pixelRatio: number; antialias: 
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.05, 60);
+  private readonly secondCamera = new THREE.PerspectiveCamera(50, 1, 0.05, 60);
   readonly renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
   private gtao: GTAOPass | null = null;
   mode: CameraMode = "audience";
+  splitFollow = false;
   readonly followOrbit: FollowOrbit = { ...DEFAULT_ORBIT };
+  readonly secondFollowOrbit: FollowOrbit = { ...DEFAULT_ORBIT };
   private readonly orbit: OrbitControls;
   private readonly resizeObserver: ResizeObserver;
   private readonly cleanup: Array<() => void> = [];
+  private readonly splitLabels: HTMLDivElement;
 
   constructor(
     readonly container: HTMLElement,
@@ -74,6 +78,12 @@ export class Stage {
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.domElement.className = "stage-canvas";
     container.appendChild(this.renderer.domElement);
+    this.splitLabels = document.createElement("div");
+    this.splitLabels.className = "split-camera-labels";
+    this.splitLabels.setAttribute("aria-hidden", "true");
+    this.splitLabels.hidden = true;
+    this.splitLabels.innerHTML = '<span>JOGADOR 1 · EQUIPE VERMELHA</span><span>JOGADOR 2 · EQUIPE VERMELHA</span>';
+    container.appendChild(this.splitLabels);
 
     this.scene.background = new THREE.Color(0x14161b);
     // Iluminação de ginásio: luz principal quente e alta (com sombra), contraluz fria e céu suave
@@ -132,8 +142,11 @@ export class Stage {
     // oclusão em meia resolução: o efeito é suave e custa 1/4 (o cenário inteiro passa pelo GTAO)
     const pr = this.renderer.getPixelRatio();
     this.gtao?.setSize(Math.max(1, Math.round((w * pr) / 2)), Math.max(1, Math.round((h * pr) / 2)));
-    this.camera.aspect = w / h;
+    const splitActive = this.splitFollow && this.mode === "follow";
+    this.camera.aspect = splitActive ? (w / 2) / h : w / h;
     this.camera.updateProjectionMatrix();
+    this.secondCamera.aspect = this.camera.aspect;
+    this.secondCamera.updateProjectionMatrix();
     if (this.mode !== "free" && this.mode !== "follow") this.applyCamera();
   }
 
@@ -162,20 +175,33 @@ export class Stage {
     const order: CameraMode[] = ["audience", "driver", "follow", "top", "free"];
     this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
     this.applyCamera();
+    this.updateSplitLabels();
+    this.resize();
     return this.mode;
   }
 
   setCamera(mode: CameraMode): void {
     this.mode = mode;
     this.applyCamera();
+    this.updateSplitLabels();
+    this.resize();
+  }
+
+  setSplitFollow(enabled: boolean): void {
+    if (this.splitFollow === enabled) return;
+    this.splitFollow = enabled;
+    this.updateSplitLabels();
+    this.resize();
   }
 
   /** Mouse/toque na câmera "Seguir robô": arrastar gira, roda aproxima, duplo clique volta ao padrão. */
   private bindFollowPointer(): void {
     const el = this.renderer.domElement;
     let dragging: { id: number; x: number; y: number } | null = null;
+    let dragSecond = false;
     const down = (e: PointerEvent) => {
       if (this.mode !== "follow" || e.pointerType === "touch") return;
+      dragSecond = this.isSplitActive() && e.offsetX >= el.clientWidth / 2;
       dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try {
         el.setPointerCapture(e.pointerId);
@@ -185,7 +211,7 @@ export class Stage {
     };
     const move = (e: PointerEvent) => {
       if (!dragging || e.pointerId !== dragging.id) return;
-      this.adjustFollow(-(e.clientX - dragging.x) * 0.006, (e.clientY - dragging.y) * 0.005, 0);
+      this.adjustFollow(-(e.clientX - dragging.x) * 0.006, (e.clientY - dragging.y) * 0.005, 0, dragSecond);
       dragging.x = e.clientX;
       dragging.y = e.clientY;
     };
@@ -195,10 +221,10 @@ export class Stage {
     const wheel = (e: WheelEvent) => {
       if (this.mode !== "follow") return;
       e.preventDefault();
-      this.adjustFollow(0, 0, e.deltaY * 0.0012);
+      this.adjustFollow(0, 0, e.deltaY * 0.0012, this.isSplitActive() && e.offsetX >= el.clientWidth / 2);
     };
-    const reset = () => {
-      if (this.mode === "follow") this.resetFollow();
+    const reset = (e: MouseEvent) => {
+      if (this.mode === "follow") this.resetFollow(this.isSplitActive() && e.offsetX >= el.clientWidth / 2);
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
@@ -217,15 +243,15 @@ export class Stage {
   }
 
   /** Ajusta a órbita da câmera do robô (rad, rad, fator logarítmico de zoom). Usado pelo mouse e pelo analógico. */
-  adjustFollow(dYaw: number, dPitch: number, dZoom: number): void {
-    const o = this.followOrbit;
+  adjustFollow(dYaw: number, dPitch: number, dZoom: number, second = false): void {
+    const o = second ? this.secondFollowOrbit : this.followOrbit;
     o.yaw = Math.atan2(Math.sin(o.yaw + dYaw), Math.cos(o.yaw + dYaw));
     o.pitch = Math.min(PITCH_LIMITS[1], Math.max(PITCH_LIMITS[0], o.pitch + dPitch));
     o.distance = Math.min(DISTANCE_LIMITS[1], Math.max(DISTANCE_LIMITS[0], o.distance * Math.exp(dZoom)));
   }
 
-  resetFollow(): void {
-    Object.assign(this.followOrbit, DEFAULT_ORBIT);
+  resetFollow(second = false): void {
+    Object.assign(second ? this.secondFollowOrbit : this.followOrbit, DEFAULT_ORBIT);
   }
 
   /** Retângulo (px, relativo ao canvas) que os pontos ocupam na tela; null se estiverem atrás da câmera. */
@@ -253,6 +279,8 @@ export class Stage {
     this.orbit.enabled = this.mode === "free";
     this.camera.fov = this.mode === "follow" || this.mode === "free" ? CAMERA_FOV[this.mode] : this.fitLens(CAMERA_FOV[this.mode]);
     this.camera.updateProjectionMatrix();
+    this.secondCamera.fov = this.camera.fov;
+    this.secondCamera.updateProjectionMatrix();
     const sign = this.driverSide === "red" ? -1 : 1;
     if (this.mode === "audience") {
       const k = this.distanceScale();
@@ -275,16 +303,10 @@ export class Stage {
   }
 
   /** Atualiza câmeras que dependem do robô (seguir). */
-  update(follow?: { position: THREE.Vector3; heading: number }): void {
+  update(follow?: { position: THREE.Vector3; heading: number }, second?: { position: THREE.Vector3; heading: number }, dt = 1 / 60): void {
     if (this.mode === "follow" && follow) {
-      const o = this.followOrbit;
-      // atrás do robô (heading + π), girado pela guinada da órbita
-      const azimuth = follow.heading + Math.PI + o.yaw;
-      const horizontal = Math.cos(o.pitch) * o.distance;
-      const offset = new THREE.Vector3(Math.cos(azimuth) * horizontal, Math.sin(o.pitch) * o.distance, -Math.sin(azimuth) * horizontal);
-      const target = follow.position.clone().add(new THREE.Vector3(0, 0.25, 0));
-      this.camera.position.lerp(target.clone().add(offset), 0.2);
-      this.camera.lookAt(target);
+      this.followTarget(this.camera, this.followOrbit, follow, dt);
+      if (this.splitFollow && second) this.followTarget(this.secondCamera, this.secondFollowOrbit, second, dt);
     }
     if (this.mode === "free") this.orbit.update();
   }
@@ -299,8 +321,42 @@ export class Stage {
   }
 
   render(): void {
+    if (this.splitFollow && this.mode === "follow") {
+      const width = this.container.clientWidth;
+      const height = this.container.clientHeight;
+      const half = Math.floor(width / 2);
+      this.renderer.setScissorTest(true);
+      this.renderer.setViewport(0, 0, half, height);
+      this.renderer.setScissor(0, 0, half, height);
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.setViewport(half, 0, width - half, height);
+      this.renderer.setScissor(half, 0, width - half, height);
+      this.renderer.render(this.scene, this.secondCamera);
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, width, height);
+      return;
+    }
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  private followTarget(camera: THREE.PerspectiveCamera, orbit: FollowOrbit, follow: { position: THREE.Vector3; heading: number }, dt: number): void {
+    const azimuth = follow.heading + Math.PI + orbit.yaw;
+    const horizontal = Math.cos(orbit.pitch) * orbit.distance;
+    const offset = new THREE.Vector3(Math.cos(azimuth) * horizontal, Math.sin(orbit.pitch) * orbit.distance, -Math.sin(azimuth) * horizontal);
+    const target = follow.position.clone().add(new THREE.Vector3(0, 0.25, 0));
+    camera.position.lerp(target.clone().add(offset), 1 - Math.exp(-12 * dt));
+    camera.lookAt(target);
+  }
+
+  private updateSplitLabels(): void {
+    const active = this.isSplitActive();
+    this.splitLabels.hidden = !active;
+    this.container.classList.toggle("split-follow-active", active);
+  }
+
+  private isSplitActive(): boolean {
+    return this.splitFollow && this.mode === "follow";
   }
 
   dispose(): void {
