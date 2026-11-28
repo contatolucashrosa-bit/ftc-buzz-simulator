@@ -1,6 +1,5 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
 // Histórico de partidas deste aparelho e ranking de qualificação local (sem servidor).
-// A turma compartilha resultados por arquivo JSON: exportar aqui, importar no outro computador.
 import type { AllianceScore } from "../scoring/scoring";
 
 export interface MatchRecord {
@@ -37,7 +36,6 @@ export interface RankingRow {
 
 const KEY = "buzz-simulator:history";
 const MAX_RECORDS = 500;
-const FILE_FORMAT = "buzz-simulator/matches@1";
 
 export function recordFromScore(score: AllianceScore, info: { team: string; eventName: string; robot: string; autoProgram: string }, playedAt = Date.now()): MatchRecord {
   return {
@@ -79,10 +77,6 @@ export function saveRecord(record: MatchRecord): MatchRecord[] {
   return records;
 }
 
-export function clearHistory(): void {
-  store([]);
-}
-
 function isRecord(x: unknown): x is MatchRecord {
   const r = x as MatchRecord;
   return !!r && typeof r.id === "string" && typeof r.team === "string" && typeof r.total === "number" && typeof r.rankingPoints === "number" && ["win", "tie", "loss"].includes(r.result);
@@ -115,20 +109,4 @@ export function rankTeams(records: MatchRecord[]): RankingRow[] {
 export function previousBest(records: MatchRecord[], team: string, excludeId?: string): number | null {
   const list = records.filter((r) => r.team === team && r.id !== excludeId);
   return list.length ? Math.max(...list.map((r) => r.total)) : null;
-}
-
-export function exportHistory(records: MatchRecord[]): string {
-  return JSON.stringify({ format: FILE_FORMAT, exportedAt: new Date().toISOString(), matches: records }, null, 1);
-}
-
-/** Junta um arquivo exportado ao histórico (sem duplicar partidas). Devolve quantas entraram. */
-export function importHistory(text: string): { added: number; records: MatchRecord[] } {
-  const parsed = JSON.parse(text) as { format?: string; matches?: unknown[] };
-  if (parsed.format !== FILE_FORMAT || !Array.isArray(parsed.matches)) throw new Error("Arquivo não reconhecido: exporte pelo próprio Buzz Simulator.");
-  const current = loadHistory();
-  const ids = new Set(current.map((r) => r.id));
-  const incoming = parsed.matches.filter(isRecord).filter((r) => !ids.has(r.id));
-  const records = [...current, ...incoming].sort((a, b) => a.playedAt - b.playedAt);
-  store(records);
-  return { added: incoming.length, records };
 }

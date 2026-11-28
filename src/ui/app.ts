@@ -1,6 +1,6 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
 // Navegação entre telas. Tudo roda no navegador, sem servidor.
-import { APP, DISCLAIMER, loadPrefs, loadStats, savePrefs, type Preferences } from "../config/app";
+import { APP, DISCLAIMER, loadPrefs, savePrefs, type Preferences } from "../config/app";
 import { AUTO_PROGRAMS, type AutoProgramId } from "../game/autonomous";
 import type { GameMode, GameOptions } from "../game/game";
 import type { Quality } from "../render/stage";
@@ -13,27 +13,20 @@ import { bindRanking, rankingHtml } from "./ranking";
 import { getProject, listProjects, opModeRef, parseOpModeRef, type HardwareUse } from "../java/project";
 import type { JavaOpModeRun, JavaSetup } from "../game/game";
 import { bindTeamRobots, teamRobotsHtml } from "./teamRobots";
-import { bindHome, firstHtml, homeHtml } from "./home";
-import { THEME_LABEL, applyTheme, loadTheme, nextTheme, setSurface } from "./theme";
+import { firstHtml, homeHtml } from "./home";
+import { applySystemTheme, setSurface } from "./theme";
 import { BOT_LEVELS, type BotLevel } from "../game/bot";
+import { pageHeaderHtml } from "./pageChrome";
 
 type Route = "home" | "setup" | "workshop" | "leaderboard" | "teamRobots" | "first" | "about";
 
 const NAV: Array<[Route, string]> = [
   ["home", "Início"],
   ["setup", "Jogar"],
-  ["workshop", "Oficina"],
   ["leaderboard", "Placares"],
-  ["teamRobots", "Robôs da equipe"],
   ["first", "Conheça a FIRST"],
   ["about", "Sobre"],
 ];
-
-const QUALITY_LABELS: Record<Quality, string> = {
-  low: "Baixa — Chromebook, tablet e computadores escolares",
-  medium: "Média — notebook comum",
-  high: "Alta — sombras e mais detalhes",
-};
 
 /**
  * Carrega um módulo sob demanda. Se o app foi atualizado com a aba aberta, os arquivos antigos (com outro
@@ -77,7 +70,7 @@ export class App {
   constructor(private readonly root: HTMLElement) {}
 
   start(): void {
-    applyTheme(loadTheme());
+    applySystemTheme();
     // Só em desenvolvimento: ?autoplay&quality=high&cam=driver abre direto no treino (capturas de tela sem clique)
     const query = new URLSearchParams(location.search);
     if (import.meta.env.DEV && query.has("autoplay")) {
@@ -106,27 +99,30 @@ export class App {
   }
 
   go(route: Route, pushHash = true): void {
+    if (!NAV.some(([visibleRoute]) => visibleRoute === route)) route = "home";
     this.teardown();
     if (pushHash && location.hash !== `#${route}`) history.replaceState(null, "", `#${route}`);
     const pages: Record<Route, () => string> = {
-      home: () => homeHtml(loadStats().matchesPlayed),
+      home: () => homeHtml(),
       first: () => firstHtml(),
       setup: () => this.setupHtml(),
-      workshop: () => `<div data-workshop><p class="lead">Carregando a Oficina…</p></div>`,
+      workshop: () => this.workshopPageHtml(),
       leaderboard: () => rankingHtml(),
       teamRobots: () => teamRobotsHtml(this.prefs.teamNumber),
       about: () => this.aboutHtml(),
     };
-    this.root.innerHTML = `${this.navHtml(route)}<main class="page" id="main">${pages[route]()}</main>${this.footerHtml()}`;
+    const pageClass = route === "home" ? "page" : "page ref-page";
+    this.root.innerHTML = `${this.navHtml(route)}<main class="${pageClass}" id="main">${pages[route]()}</main>${this.footerHtml()}`;
     this.bindNav();
-    setSurface(route === "home" || route === "first");
-    if (route === "home") this.cleanup = bindHome(this.root);
+    setSurface(true);
     if (route === "setup") this.bindSetup();
-    if (route === "workshop") this.mountWorkshop();
     if (route === "leaderboard") bindRanking(this.root);
     if (route === "teamRobots") bindTeamRobots(this.root);
     this.root.querySelectorAll<HTMLElement>("[data-go]").forEach((el) =>
-      el.addEventListener("click", () => this.go(el.dataset.go as Route)),
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.go(el.dataset.go as Route);
+      }),
     );
     this.root.querySelectorAll<HTMLElement>("[data-play]").forEach((el) =>
       el.addEventListener("click", () => this.play(el.dataset.play as GameMode)),
@@ -136,34 +132,33 @@ export class App {
 
   private navHtml(active: Route): string {
     return `
-      <header class="topnav">
-        <a class="brand" href="#home" data-go="home">${ICON_BRAND}<span>Buzz <b>Simulator</b></span></a>
-        <nav aria-label="Principal">
-          ${NAV.map(([r, label]) => `<button data-go="${r}" ${r === active ? 'aria-current="page"' : ""}>${label}</button>`).join("")}
+      <header class="ref-nav"><div class="wrap">
+        <a class="brand" href="#home" data-go="home">${ICON_BRAND}Buzz <b>Simulator</b></a>
+        <nav class="menu" aria-label="Principal">
+          ${NAV.map(([r, label]) => `<a href="#${r}" data-go="${r}" ${r === active ? 'aria-current="page"' : ""}>${label}</a>`).join("")}
         </nav>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Alternar tema (Sistema, Claro ou Escuro)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>${THEME_LABEL[loadTheme()]}</span></button>
-        <a class="ws-mini" href="${APP.partnerUrl}" target="_blank" rel="noopener" aria-label="${APP.partner}, abre westsharksftc.com"><img src="${import.meta.env.BASE_URL}branding/westsharks-mini.png" width="140" height="126" alt="${APP.partner}"></a>
-      </header>`;
+        <a class="ws" href="${APP.partnerUrl}" target="_blank" rel="noopener" aria-label="${APP.partner}, abre westsharksftc.com"><img src="${import.meta.env.BASE_URL}branding/westsharks-mini.png" width="140" height="126" alt="${APP.partner}"></a>
+      </div></header>`;
   }
 
   private bindNav(): void {
-    this.root.querySelector(".brand")?.addEventListener("click", (e) => e.preventDefault());
-    const toggle = this.root.querySelector<HTMLElement>("[data-theme-toggle]");
-    toggle?.addEventListener("click", () => {
-      const next = nextTheme(loadTheme());
-      const label = toggle.querySelector("span");
-      if (label) label.textContent = THEME_LABEL[next];
-    });
+    // Os links internos são tratados pelo roteador para não recarregar o aplicativo.
   }
 
   private footerHtml(): string {
     return `
-      <footer class="site-footer">
-        <div class="inner">
-          <span class="community"><strong>Feito pela comunidade</strong>Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a>, por quem vive a <em>FIRST</em>® Tech Challenge.</span>
-          <span>Licença ${APP.license} · v${APP.version} · Projeto independente, não afiliado à <em>FIRST</em>®.</span>
-        </div>
-      </footer>`;
+      <footer class="ref-footer"><div class="wrap">
+        <strong>Feito pela comunidade</strong>
+        Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a>, por quem vive a <em>FIRST</em>® Tech Challenge. · Licença ${APP.license} · v${APP.version}
+      </div></footer>`;
+  }
+
+  private workshopPageHtml(): string {
+    return `${pageHeaderHtml("CAD + Java", "", "Oficina", "Área de preparação do robô e do TeamCode.")}
+      <div class="wrap">
+        <div class="empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/></svg><span>As ferramentas de importação de CAD e de código estão temporariamente fora da interface. Os robôs de treino continuam disponíveis na configuração da partida.</span></div>
+        <div class="bar"><button class="btn btn-y" type="button" data-go="setup">Escolher robô e jogar</button></div>
+      </div>`;
   }
 
   private setupHtml(): string {
@@ -179,75 +174,45 @@ export class App {
             : "solo-vs-two";
     const autoChoices = (Object.keys(AUTO_PROGRAMS) as AutoProgramId[])
       .map(
-        (id) => `<label class="choice"><input type="radio" name="auto" value="${id}" ${!p.javaAuto && p.autoProgram === id ? "checked" : ""}>
-        <span>${AUTO_PROGRAMS[id].label}<small>${AUTO_PROGRAMS[id].description}</small></span></label>`,
+        (id) => `<label class="opt"><input type="radio" name="auto" value="${id}" ${!p.javaAuto && p.autoProgram === id ? "checked" : ""}><b>${AUTO_PROGRAMS[id].label}<span>${AUTO_PROGRAMS[id].description}</span></b></label>`,
       )
       .join("");
     const robotChoices = ROBOT_PRESET_IDS.map((id) => {
       const r = ROBOT_PRESETS[id];
-      return `<label class="choice"><input type="radio" name="robot" value="${id}" ${!p.robotModelId && p.robotPreset === id ? "checked" : ""}>
-        <span>${r.label}<small>${r.description}</small></span></label>`;
+      return `<label class="opt"><input type="radio" name="robot" value="${id}" ${!p.robotModelId && p.robotPreset === id ? "checked" : ""}><b>${r.label}<span>${r.description}</span></b></label>`;
     }).join("");
-    const qualityOptions = (Object.keys(QUALITY_LABELS) as Quality[])
-      .map((q) => `<option value="${q}" ${p.quality === q ? "selected" : ""}>${QUALITY_LABELS[q]}</option>`)
+    const qualityOptions = (["low", "medium", "high"] as Quality[])
+      .map((q) => `<label><input type="radio" name="quality" value="${q}" ${p.quality === q ? "checked" : ""}><span>${q === "low" ? "Baixa" : q === "medium" ? "Média" : "Alta"}</span></label>`)
       .join("");
     return `
-      <h1>Configurar partida</h1>
-      <form class="form" data-setup>
-        <div class="field">
-          <label for="team">Número da equipe</label>
-          <input id="team" type="text" inputmode="numeric" maxlength="6" value="${escapeHtml(p.teamNumber)}">
-          <small>Aparece no ROBOT SIGN e no placar.</small>
+      ${pageHeaderHtml("Passo 1 de 1", "Configurar", "partida", "Escolha o robô, o formato e o programa do AUTO. Depois é só começar.")}
+      <form class="wrap ref-setup" data-setup>
+        <h2>Equipe</h2>
+        <div class="row">
+          <label class="f">Número da equipe<input id="team" type="text" value="${escapeHtml(p.teamNumber)}" inputmode="numeric" maxlength="6"><small>Aparece no ROBOT SIGN e no placar.</small></label>
+          <label class="f">Nome do evento<input id="event" type="text" value="${escapeHtml(p.eventName)}" maxlength="40"><small>Barra superior do placar.</small></label>
         </div>
-        <div class="field">
-          <label for="event">Nome do evento (barra superior do placar)</label>
-          <input id="event" type="text" maxlength="40" value="${escapeHtml(p.eventName)}">
+        <h2>Robô</h2><div class="row">${robotChoices}<div data-imported-robots></div></div>
+        <p class="hint">Variantes inspiradas nos starter bots públicos do BIOBUZZ. Eles não pontuam na FLOWER: só retiram POLLEN dela.</p>
+        <h2>Formato da partida</h2><div class="row">
+          <label class="opt"><input type="radio" name="match-format" value="solo-vs-one" ${matchFormat === "solo-vs-one" ? "checked" : ""}><b>1 × 1 · você contra um bot<span>Uma equipe humana contra um adversário automático.</span></b></label>
+          <label class="opt"><input type="radio" name="match-format" value="duo-vs-bots" ${matchFormat === "duo-vs-bots" ? "checked" : ""}><b>Dupla local × 2 bots<span>Dois jogadores na aliança vermelha, cada um com seu controle. A câmera Seguir robô divide a tela.</span></b></label>
+          <label class="opt"><input type="radio" name="match-format" value="solo-vs-two" ${matchFormat === "solo-vs-two" ? "checked" : ""}><b>1 jogador × 2 bots<span>Você joga com dois adversários automáticos e sem parceiro.</span></b></label>
+          <label class="opt"><input type="radio" name="match-format" value="team-vs-team" ${matchFormat === "team-vs-team" ? "checked" : ""}><b>Equipe bot × equipe bot<span>Um parceiro automático para treinar uma partida completa 2 × 2.</span></b></label>
+          <label class="opt"><input type="radio" name="match-format" value="solo-practice" ${matchFormat === "solo-practice" ? "checked" : ""}><b>Treino solo · campo livre<span>Sem parceiro e sem adversários automáticos.</span></b></label>
         </div>
-        <fieldset class="field choices">
-          <legend>Robô</legend>
-          ${robotChoices}
-          <div data-imported-robots></div>
-          <small>Variantes inspiradas nos starter bots públicos do BIOBUZZ. Os starter bots não pontuam na FLOWER: só tiram POLLEN dela.</small>
-        </fieldset>
-        <fieldset class="field choices match-formats">
-          <legend>Formato da partida</legend>
-          <label class="choice"><input type="radio" name="match-format" value="solo-vs-one" ${matchFormat === "solo-vs-one" ? "checked" : ""}><span>1 × 1 · você contra um bot<small>Uma equipe humana contra um adversário automático. Número da sua equipe editável acima.</small></span></label>
-          <label class="choice"><input type="radio" name="match-format" value="duo-vs-bots" ${matchFormat === "duo-vs-bots" ? "checked" : ""}><span>Dupla local × 2 bots<small>Dois jogadores na aliança vermelha, cada um com seu controle, contra dois bots. A câmera Seguir robô divide a tela.</small></span></label>
-          <label class="choice"><input type="radio" name="match-format" value="solo-vs-two" ${matchFormat === "solo-vs-two" ? "checked" : ""}><span>1 jogador × 2 bots<small>Você joga com dois adversários automáticos e sem parceiro.</small></span></label>
-          <label class="choice"><input type="radio" name="match-format" value="team-vs-team" ${matchFormat === "team-vs-team" ? "checked" : ""}><span>Equipe bot × equipe bot<small>Um parceiro automático para treinar uma partida completa 2 × 2.</small></span></label>
-          <label class="choice"><input type="radio" name="match-format" value="solo-practice" ${matchFormat === "solo-practice" ? "checked" : ""}><span>Treino solo · campo livre<small>Sem parceiro e sem adversários automáticos.</small></span></label>
-          <div class="field-row">
-            <label for="bot-level">Nível dos bots</label>
-            <select id="bot-level">${(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => `<option value="${l}" ${p.botLevel === l ? "selected" : ""}>${BOT_LEVELS[l].label}</option>`).join("")}</select>
-          </div>
-          <small>Na dupla local, o controle 1 é o primeiro conectado e o controle 2 é o segundo. No AUTO, o robô do segundo jogador usa o programa autônomo padrão.</small>
-        </fieldset>
-        <fieldset class="field choices">
-          <legend>Programa do AUTO</legend>
-          ${autoChoices}
-          <div data-java-auto></div>
-          <small>Programas de exemplo ou um OpMode @Autonomous do seu projeto Java (importe na Oficina).</small>
-        </fieldset>
-        <fieldset class="field choices">
-          <legend>TELEOP</legend>
-          <label class="choice"><input type="radio" name="teleop" value="" ${!p.javaTeleop ? "checked" : ""}><span>Pilotar com teclado ou controle<small>Os comandos do simulador (W A S D, Espaço, F, G…).</small></span></label>
-          <div data-java-teleop></div>
-          <small>Com um OpMode @TeleOp, o seu código lê o gamepad e comanda o robô, como no Driver Station.</small>
-        </fieldset>
-        <div class="field">
-          <label for="interval">Tempo entre lançamentos (s)</label>
-          <input id="interval" type="number" inputmode="decimal" min="${LAUNCH_INTERVAL_LIMITS.min}" max="${LAUNCH_INTERVAL_LIMITS.max}" step="0.05" value="${p.launchIntervalS}">
-          <small>Um toque em "lançar" dispara todo o depósito, um elemento após o outro. Este é o tempo que o lançador do seu robô leva para recuperar a velocidade entre duas bolas (cada robô tem seu padrão). Lançadores com volante mais pesado ou mais motores recuperam mais rápido.</small>
+        <h2>Nível dos bots</h2><div class="seg" role="radiogroup">${(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => `<label><input type="radio" name="bot-level" value="${l}" ${p.botLevel === l ? "checked" : ""}><span>${BOT_LEVELS[l].label}</span></label>`).join("")}</div>
+        <p class="hint">Na dupla local, o controle 1 é o primeiro conectado e o 2 é o segundo. No AUTO, o robô do segundo jogador usa o programa autônomo padrão.</p>
+        <h2>Programa do AUTO</h2><div class="row">${autoChoices}</div>
+        <p class="hint">Programas autônomos de exemplo disponíveis no simulador.</p>
+        <h2>TELEOP</h2><div class="row">
+          <label class="opt"><input type="radio" name="teleop" value="" checked><b>Pilotar com teclado ou controle<span>Os comandos do simulador (W A S D, Espaço, F, G…).</span></b></label>
         </div>
-        <div class="field">
-          <label for="quality">Qualidade gráfica</label>
-          <select id="quality">${qualityOptions}</select>
-          <small>Se o jogo ficar lento, escolha "Baixa".</small>
+        <h2>Ajustes</h2><div class="grid g2">
+          <label class="f">Tempo entre lançamentos: <output id="ro">${p.launchIntervalS.toFixed(2).replace(".", ",")}</output> s<input id="interval" type="range" min="${LAUNCH_INTERVAL_LIMITS.min}" max="${LAUNCH_INTERVAL_LIMITS.max}" step="0.05" value="${p.launchIntervalS}" style="accent-color:var(--yellow);width:100%"><small>Tempo que o lançador leva para recuperar a velocidade entre duas bolas.</small></label>
+          <div class="f">Qualidade gráfica<div class="seg" role="radiogroup">${qualityOptions}</div><small class="hint">Baixa: Chromebook e tablet. Média: notebook comum. Alta: sombras e mais detalhes.</small></div>
         </div>
-        <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap">
-          <button class="btn btn-primary" type="submit" data-mode="match">Começar partida</button>
-          <button class="btn btn-secondary" type="button" data-mode="practice">Treino livre</button>
-        </div>
+        <div class="start"><div class="wrap"><p>Robô selecionado · formato escolhido · AUTO selecionado</p><div class="bar"><button class="btn btn-y" type="submit" data-mode="match">Começar partida</button><button class="btn btn-o" type="button" data-mode="practice">Treino livre</button></div></div></div>
       </form>`;
   }
 
@@ -263,8 +228,8 @@ export class App {
         botPartner: form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value === "team-vs-team",
         partnerPlayer: form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value === "duo-vs-bots",
         botOpponents: ({ "solo-vs-one": 1, "duo-vs-bots": 2, "solo-vs-two": 2, "team-vs-team": 2, "solo-practice": 0 } as const)[form.querySelector<HTMLInputElement>('input[name="match-format"]:checked')?.value as "solo-vs-one" | "duo-vs-bots" | "solo-vs-two" | "team-vs-team" | "solo-practice"] ?? 1,
-        botLevel: form.querySelector<HTMLSelectElement>("#bot-level")!.value as BotLevel,
-        quality: form.querySelector<HTMLSelectElement>("#quality")!.value as Quality,
+        botLevel: form.querySelector<HTMLInputElement>('input[name="bot-level"]:checked')?.value as BotLevel ?? this.prefs.botLevel,
+        quality: form.querySelector<HTMLInputElement>('input[name="quality"]:checked')?.value as Quality ?? this.prefs.quality,
         launchIntervalS: clampInterval(Number(form.querySelector<HTMLInputElement>("#interval")!.value.replace(",", "."))),
         ...readRobotChoice(form.querySelector<HTMLInputElement>('input[name="robot"]:checked')),
       };
@@ -274,9 +239,17 @@ export class App {
     const bindRobotChange = () =>
       form.querySelectorAll<HTMLInputElement>('input[name="robot"]').forEach((input) =>
         input.addEventListener("change", () => {
-          form.querySelector<HTMLInputElement>("#interval")!.value = String(robotPreset(readRobotChoice(input).robotPreset).launchIntervalS);
+          const interval = robotPreset(readRobotChoice(input).robotPreset).launchIntervalS;
+          form.querySelector<HTMLInputElement>("#interval")!.value = String(interval);
+          const output = form.querySelector<HTMLOutputElement>("#ro");
+          if (output) output.value = interval.toFixed(2).replace(".", ",");
         }),
       );
+    const intervalInput = form.querySelector<HTMLInputElement>("#interval")!;
+    intervalInput.addEventListener("input", () => {
+      const output = form.querySelector<HTMLOutputElement>("#ro");
+      if (output) output.value = Number(intervalInput.value).toFixed(2).replace(".", ",");
+    });
     // OpModes Java dos projetos importados na Oficina
     void listProjects().then((projects) => {
       const choice = (name: string, type: "autonomous" | "teleop", current: string) =>
@@ -302,8 +275,7 @@ export class App {
       if (!slot || !robots.length) return bindRobotChange();
       slot.innerHTML = robots
         .map(
-          (r) => `<label class="choice"><input type="radio" name="robot" value="${CAD_PREFIX}${r.id}" data-preset="${r.preset}" ${this.prefs.robotModelId === r.id ? "checked" : ""}>
-          <span>${escapeHtml(r.name)} <span class="badge badge-ok">CAD importado</span><small>${r.sizeIn.length.toFixed(1)} × ${r.sizeIn.width.toFixed(1)} pol · mecanismos: ${escapeHtml(ROBOT_PRESETS[r.preset]?.label ?? r.preset)}</small></span></label>`,
+          (r) => `<label class="opt"><input type="radio" name="robot" value="${CAD_PREFIX}${r.id}" data-preset="${r.preset}" ${this.prefs.robotModelId === r.id ? "checked" : ""}><b>${escapeHtml(r.name)} <span class="badge badge-ok">CAD salvo</span><span>${r.sizeIn.length.toFixed(1)} × ${r.sizeIn.width.toFixed(1)} pol · mecanismos: ${escapeHtml(ROBOT_PRESETS[r.preset]?.label ?? r.preset)}</span></b></label>`,
         )
         .join("");
       bindRobotChange();
@@ -319,7 +291,7 @@ export class App {
     });
   }
 
-  private async mountWorkshop(): Promise<void> {
+  async mountWorkshop(): Promise<void> {
     const host = this.root.querySelector<HTMLElement>("[data-workshop]");
     if (!host) return;
     // Three.js só é carregado ao abrir a Oficina
@@ -330,25 +302,21 @@ export class App {
 
   private aboutHtml(): string {
     return `
-      <h1>Sobre</h1>
-      <h2>Missão</h2>
-      <p>Permitir que estudantes brasileiros pratiquem CAD e programação de robôs do <em>FIRST</em>® Tech Challenge em um só lugar, sem precisar do robô físico, de instalação ou de internet depois do primeiro acesso.</p>
-      <h2>Créditos</h2>
-      <p>Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a> (SESI SENAI Chapecó).</p>
-      <h2>Regras</h2>
-      <p>Fonte da verdade: <em>2026-2027 FIRST® Tech Challenge Competition Manual — BIOBUZZ™ presented by RTX</em>, versão ${APP.manualVersion}. Medidas que o manual não informa (como o peso que vira a HIVE) estão marcadas como suposição no arquivo de regras e podem mudar entre as versões.</p>
-      <h2>Independência de plataforma</h2>
-      <p>Roda em qualquer navegador moderno com WebGL 2 — Windows, macOS, Linux, Chromebook e tablets — sem instalar nada.</p>
-      <h2>Licença</h2>
-      <p>Código sob licença MIT. Cores da paleta oficial <em>FIRST</em> (FIRST Brand Guidelines; FIRST CANOPY™ Brand Guide). Nenhum logotipo ou asset protegido é usado: os modelos 3D e ícones foram recriados para este projeto.</p>
-      <h2>Aviso legal</h2>
-      <p class="notice">${DISCLAIMER}</p>
-      <h2>Contato e comunidade</h2>
-      <p>Autor: <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.authorUrl.replace("https://", "")}</a> · Equipe: <a href="${APP.partnerUrl}" target="_blank" rel="noopener">westsharksftc.com</a></p>`;
+      ${pageHeaderHtml(`v${APP.version} · Licença ${APP.license}`, "", "Sobre")}
+      <div class="wrap grid g2 about-grid">
+        <article class="card" style="--c:var(--yellow)"><h3>Missão</h3><p>Permitir que estudantes brasileiros pratiquem CAD e programação de robôs do <em>FIRST</em>® Tech Challenge em um só lugar, sem precisar do robô físico, de instalação ou de internet depois do primeiro acesso.</p></article>
+        <article class="card" style="--c:var(--orange)"><h3>Créditos</h3><p>Criado por <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.author}</a>, em parceria com <a href="${APP.partnerUrl}" target="_blank" rel="noopener">${APP.partner}</a> (SESI SENAI Chapecó).</p></article>
+        <article class="card" style="--c:var(--blue)"><h3>Regras</h3><p>Fonte da verdade: <em>2026-2027 FIRST® Tech Challenge Competition Manual — BIOBUZZ™ presented by RTX</em>, versão ${APP.manualVersion}. Medidas que o manual não informa (como o peso que vira a HIVE) estão marcadas como suposição no arquivo de regras e podem mudar entre as versões.</p></article>
+        <article class="card" style="--c:var(--red)"><h3>Independência de plataforma</h3><p>Roda em qualquer navegador moderno com WebGL 2 — Windows, macOS, Linux, Chromebook e tablets — sem instalar nada.</p></article>
+        <article class="card" style="--c:var(--gray)"><h3>Licença</h3><p>Código sob licença MIT. Cores da paleta oficial <em>FIRST</em> (FIRST Brand Guidelines; FIRST CANOPY™ Brand Guide). Os modelos 3D e ícones do jogo foram recriados; os logos da <em>FIRST</em> e da WestSharks são usados conforme os créditos autorizados.</p></article>
+        <article class="card" style="--c:var(--frc)"><h3>Contato e comunidade</h3><p>Autor: <a href="${APP.authorUrl}" target="_blank" rel="noopener">${APP.authorUrl.replace("https://", "")}</a> · Equipe: <a href="${APP.partnerUrl}" target="_blank" rel="noopener">westsharksftc.com</a></p></article>
+      </div>
+      <div class="wrap"><p class="notice"><strong>Aviso legal.</strong> ${DISCLAIMER}</p></div>`;
   }
 
   private async play(mode: GameMode): Promise<void> {
     this.teardown();
+    setSurface(false);
     const options: GameOptions = {
       mode,
       quality: this.prefs.quality,
@@ -419,14 +387,9 @@ export class App {
         <pre class="notice java-errors">${escapeHtml(errors.join("\n"))}</pre>
         <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap">
           <button class="btn btn-primary" data-j="without">Jogar sem o código</button>
-          <button class="btn btn-secondary" data-j="workshop">Abrir a Oficina</button>
           <button class="btn btn-secondary" data-j="back">Voltar</button>
         </div>`);
       this.root.querySelector('[data-j="without"]')!.addEventListener("click", () => resolve(setup.auto || setup.teleop ? setup : null));
-      this.root.querySelector('[data-j="workshop"]')!.addEventListener("click", () => {
-        resolve("cancel");
-        this.go("workshop");
-      });
       this.root.querySelector('[data-j="back"]')!.addEventListener("click", () => {
         resolve("cancel");
         this.go("setup");

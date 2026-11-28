@@ -7,6 +7,7 @@ import { BROWSER_STEP_LIMIT_MB, bakeToGlb, guessScale, guessUp, isSupportedCad, 
 import { deleteRobot, listRobots, saveRobot } from "../workshop/robotStore";
 import { escapeHtml } from "./dom";
 import { bindJavaSection, javaSectionHtml } from "./javaWorkshop";
+import { pageHeaderHtml } from "./pageChrome";
 
 const START_LIMIT_IN = 18; // R102: cabe num cubo de 18 pol na largada
 const INCH = 0.0254;
@@ -19,8 +20,8 @@ const UNITS: Array<[number, string]> = [
 
 export async function mountWorkshop(host: HTMLElement): Promise<() => void> {
   host.innerHTML = `
-    <h1>Oficina</h1>
-    <p class="lead">Importe o CAD e o código Java do seu robô e jogue com eles. Tudo fica guardado só neste aparelho.</p>
+    ${pageHeaderHtml("CAD + Java", "Oficina", "do robô", "Importe o CAD e o código Java do seu robô e jogue com eles. Tudo fica guardado só neste aparelho.")}
+    <div class="page-content workshop-content">
     <div class="workshop">
       <section class="panel ws-viewer">
         <div class="ws-canvas" data-canvas>
@@ -51,7 +52,7 @@ export async function mountWorkshop(host: HTMLElement): Promise<() => void> {
       <strong>STEP grande (montagens de 100 MB ou mais)?</strong> O navegador tem limite de memória para ler STEP.
       Converta antes no computador, com o Node instalado: <code>npm run cad:convert -- robo.step robo.glb</code>,
       e importe o GLB gerado. Também dá para exportar GLB ou STL direto do Onshape, Fusion 360 ou SolidWorks.
-    </section>`;
+    </section></div>`;
 
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
   const status = q("[data-status]");

@@ -1,37 +1,12 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
-// Tema das páginas do site (Início e Conheça a FIRST): segue o aparelho e pode ser forçado em Claro ou Escuro.
-
-export type ThemePref = "auto" | "light" | "dark";
-
-const KEY = "buzz-simulator:theme";
-const ORDER: ThemePref[] = ["auto", "light", "dark"];
-
-export const THEME_LABEL: Record<ThemePref, string> = { auto: "Sistema", light: "Claro", dark: "Escuro" };
-
-export function loadTheme(): ThemePref {
+// As páginas de conteúdo seguem sempre a preferência de aparência do sistema operacional.
+export function applySystemTheme(): void {
   try {
-    const value = localStorage.getItem(KEY);
-    return value === "light" || value === "dark" ? value : "auto";
+    localStorage.removeItem("buzz-simulator:theme");
   } catch {
-    return "auto";
+    // A aparência ainda segue o sistema porque o CSS usa prefers-color-scheme.
   }
-}
-
-export function applyTheme(pref: ThemePref): void {
-  const root = document.documentElement;
-  if (pref === "auto") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", pref);
-}
-
-export function nextTheme(pref: ThemePref): ThemePref {
-  const next = ORDER[(ORDER.indexOf(pref) + 1) % ORDER.length]!;
-  try {
-    localStorage.setItem(KEY, next);
-  } catch {
-    // sem armazenamento: o tema vale só nesta visita
-  }
-  applyTheme(next);
-  return next;
+  document.documentElement.removeAttribute("data-theme");
 }
 
 /** Só as páginas de conteúdo usam o tema claro; o jogo e as ferramentas continuam escuros. */
