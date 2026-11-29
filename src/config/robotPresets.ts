@@ -3,7 +3,7 @@
 // Só os parâmetros vêm dos CADs e das páginas dos fabricantes; o modelo 3D é nosso (os CADs não são redistribuídos).
 // Medidas (pol) tiradas dos CADs convertidos com scripts/step-to-glb.mjs e orientados na Oficina.
 // Módulo leve: a página inicial usa a lista sem carregar o motor 3D. Detalhes em docs/starter-bots.md.
-import { DEFAULT_LAUNCH_INTERVAL_S } from "./robotDefaults";
+import { DEFAULT_LAUNCH_CYCLE_S } from "./robotDefaults";
 
 export type RobotPresetId = "generic" | "gobilda" | "revDuo" | "andymark";
 export type Drivetrain = "mecanum" | "tank";
@@ -28,11 +28,13 @@ export interface RobotPreset {
   maxSpeed: number; // m/s
   maxAccel: number; // m/s²
   maxTurnRate: number; // rad/s
-  launchIntervalS: number;
+  launchCycleS: number;
   launcherSpeed: number; // m/s
   launcherPitchDeg: number;
   /** Consegue colocar elementos dentro da FLOWER (pontuar na FLOWER). */
   canPlace: boolean;
+  /** Consegue coletar e manipular NECTAR (maior que o POLLEN; starter bots não são preparados para ele). */
+  canHandleNectar: boolean;
   flowerRetrieval: FlowerRetrieval;
   /** Largura útil do intake (pol). */
   intakeWidth: number;
@@ -70,10 +72,11 @@ export const ROBOT_PRESETS: Record<RobotPresetId, RobotPreset> = {
     maxSpeed: 1.6,
     maxAccel: 4,
     maxTurnRate: 3.5,
-    launchIntervalS: DEFAULT_LAUNCH_INTERVAL_S,
+    launchCycleS: DEFAULT_LAUNCH_CYCLE_S,
     launcherSpeed: 6.2,
     launcherPitchDeg: 42,
     canPlace: true,
+    canHandleNectar: true,
     flowerRetrieval: "intake",
     intakeWidth: 14,
     frameColor: 0x2b2f36,
@@ -92,10 +95,11 @@ export const ROBOT_PRESETS: Record<RobotPresetId, RobotPreset> = {
     maxSpeed: 1.5,
     maxAccel: 3.5,
     maxTurnRate: 3.2,
-    launchIntervalS: 0.45,
+    launchCycleS: 1.8,
     launcherSpeed: 6.2,
     launcherPitchDeg: 45,
     canPlace: false,
+    canHandleNectar: false,
     flowerRetrieval: "intake",
     intakeWidth: 13,
     frameColor: 0x2c2f33,
@@ -114,10 +118,11 @@ export const ROBOT_PRESETS: Record<RobotPresetId, RobotPreset> = {
     maxSpeed: 1.3,
     maxAccel: 3.2,
     maxTurnRate: 3,
-    launchIntervalS: 0.5,
+    launchCycleS: 2.0,
     launcherSpeed: 6.0,
     launcherPitchDeg: 46,
     canPlace: false,
+    canHandleNectar: false,
     flowerRetrieval: "servo",
     intakeWidth: 14,
     frameColor: 0x3a3d42,
@@ -136,10 +141,11 @@ export const ROBOT_PRESETS: Record<RobotPresetId, RobotPreset> = {
     maxSpeed: 1.4,
     maxAccel: 3.4,
     maxTurnRate: 3.8,
-    launchIntervalS: 0.4,
+    launchCycleS: 1.6,
     launcherSpeed: 6.1,
     launcherPitchDeg: 40,
     canPlace: false,
+    canHandleNectar: false,
     flowerRetrieval: "servo",
     intakeWidth: 13,
     frameColor: 0x24272b,

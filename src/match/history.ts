@@ -2,6 +2,22 @@
 // Histórico de partidas deste aparelho e ranking de qualificação local (sem servidor).
 import type { AllianceScore } from "../scoring/scoring";
 
+export interface SavedFoul {
+  clock: string;
+  rule: string;
+  text: string;
+  penalty: "minor" | "major";
+  alliance: "red" | "blue";
+}
+
+export interface SavedScoreboard {
+  matchLabel: string;
+  red: AllianceScore;
+  blue: AllianceScore;
+  teams: { red: string[]; blue: string[] };
+  fouls?: SavedFoul[];
+}
+
 export interface MatchRecord {
   id: string;
   /** Data e hora (ms desde 1970). */
@@ -19,6 +35,7 @@ export interface MatchRecord {
   rankingPoints: number;
   result: "win" | "tie" | "loss";
   rp: { swarm: boolean; pollinator1: boolean; pollinator2: boolean };
+  scoreboard?: SavedScoreboard;
 }
 
 export interface RankingRow {
@@ -37,7 +54,7 @@ export interface RankingRow {
 const KEY = "buzz-simulator:history";
 const MAX_RECORDS = 500;
 
-export function recordFromScore(score: AllianceScore, info: { team: string; eventName: string; robot: string; autoProgram: string }, playedAt = Date.now()): MatchRecord {
+export function recordFromScore(score: AllianceScore, info: { team: string; eventName: string; robot: string; autoProgram: string; scoreboard?: SavedScoreboard }, playedAt = Date.now()): MatchRecord {
   return {
     id: `${playedAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     playedAt,

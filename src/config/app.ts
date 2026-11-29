@@ -2,7 +2,7 @@
 // Identidade, créditos e preferências locais do aplicativo.
 import type { Quality } from "../render/stage";
 import type { AutoProgramId } from "../game/autonomous";
-import { DEFAULT_LAUNCH_INTERVAL_S } from "./robotDefaults";
+import { DEFAULT_BOT_LAUNCH_CYCLE_S, DEFAULT_LAUNCH_CYCLE_S } from "./robotDefaults";
 import type { RobotPresetId } from "./robotPresets";
 
 export const APP = {
@@ -25,8 +25,8 @@ export interface Preferences {
   quality: Quality;
   autoProgram: AutoProgramId;
   eventName: string;
-  /** Tempo entre lançamentos na rajada (s). Padrão do robô genérico; a Oficina vai calcular pelo mecanismo. */
-  launchIntervalS: number;
+  /** Duração do ciclo de quatro lançamentos (s); o motor divide o valor por quatro. */
+  launchCycleS: number;
   robotPreset: RobotPresetId;
   /** Robô importado na Oficina (id no IndexedDB); vazio = modelo próprio do simulador. */
   robotModelId: string;
@@ -39,6 +39,16 @@ export interface Preferences {
   partnerPlayer: boolean;
   botOpponents: 0 | 1 | 2;
   botLevel: "easy" | "medium" | "hard";
+  /** Configurações da página Jogar (modo, formato, aliança, jogador 2 e ciclos). */
+  playMode?: "solo" | "dupla";
+  matchFormatId?: string;
+  alliance?: "red" | "blue";
+  player2Team?: string;
+  player2Preset?: RobotPresetId;
+  player2Auto?: AutoProgramId;
+  player2LaunchCycleS?: number;
+  botLaunchCycleS?: number;
+  eventTouched?: boolean;
 }
 
 const PREFS_KEY = "buzz-simulator:prefs";
@@ -52,10 +62,34 @@ export function defaultQuality(): Quality {
 }
 
 export function loadPrefs(): Preferences {
-  const fallback: Preferences = { teamNumber: "24823", quality: defaultQuality(), autoProgram: "leavePark", eventName: "Treino da equipe", launchIntervalS: DEFAULT_LAUNCH_INTERVAL_S, robotPreset: "generic", robotModelId: "", javaAuto: "", javaTeleop: "", botPartner: true, partnerPlayer: false, botOpponents: 2, botLevel: "medium" };
+  const fallback: Preferences = { teamNumber: "24823", quality: defaultQuality(), autoProgram: "leavePark", eventName: "Treino da equipe", launchCycleS: DEFAULT_LAUNCH_CYCLE_S, robotPreset: "generic", robotModelId: "", javaAuto: "", javaTeleop: "", botPartner: true, partnerPlayer: false, botOpponents: 2, botLevel: "medium" };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? { ...fallback, ...(JSON.parse(raw) as Partial<Preferences>) } : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<Preferences> & {
+      launchIntervalS?: number;
+      player2LaunchIntervalS?: number;
+      botLaunchIntervalS?: number;
+    };
+    const {
+      launchIntervalS: oldPlayer1,
+      player2LaunchIntervalS: oldPlayer2,
+      botLaunchIntervalS: oldBots,
+      ...saved
+    } = parsed;
+    const migratedCycle = (current: number | undefined, old: number | undefined, defaultValue: number) =>
+      typeof current === "number" && Number.isFinite(current)
+        ? current
+        : typeof old === "number" && Number.isFinite(old)
+          ? old * 4
+          : defaultValue;
+    return {
+      ...fallback,
+      ...saved,
+      launchCycleS: migratedCycle(parsed.launchCycleS, oldPlayer1, fallback.launchCycleS),
+      player2LaunchCycleS: migratedCycle(parsed.player2LaunchCycleS, oldPlayer2, fallback.launchCycleS),
+      botLaunchCycleS: migratedCycle(parsed.botLaunchCycleS, oldBots, DEFAULT_BOT_LAUNCH_CYCLE_S),
+    };
   } catch {
     return fallback;
   }

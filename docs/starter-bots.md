@@ -30,7 +30,7 @@ Os três são os robôs **mais simples** da temporada:
 | Não anda de lado | ✔ | ✔ | ✔ | A e D (e o analógico lateral) não fazem nada |
 | Não coloca na FLOWER | ✔ | ✔ | ✔ | Sem "colocar"; G/RB aciona o servo de retirada (REV, AndyMark) |
 | Retirar POLLEN exige dois passos | — | ✔ | ✔ | O intake não alcança o POLLEN dentro da FLOWER sem o servo |
-| Recuperação do lançador entre bolas | — | — | — | Padrão por robô (0,40–0,50 s), editável na tela "Jogar" |
+| Ciclo de lançamento (4 elementos) | — | — | — | Padrão por robô (1,60–2,00 s), editável na tela "Jogar"; o simulador divide o ciclo por quatro mesmo se houver menos elementos |
 
 ## Parâmetros usados (`src/config/robotPresets.ts`)
 | Parâmetro | Robô de treino | goBILDA | REV DUO | AndyMark |

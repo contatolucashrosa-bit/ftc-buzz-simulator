@@ -25,8 +25,8 @@ export interface RobotConfig {
   maxSpeed: number; // m/s
   maxAccel: number; // m/s²
   maxTurnRate: number; // rad/s
-  /** Tempo entre um lançamento e o próximo numa rajada (recuperação do lançador), em segundos. */
-  launchIntervalS: number;
+  /** Duração total para quatro disparos; o intervalo real é dividido por quatro, em segundos. */
+  launchCycleS: number;
   preset: RobotPreset;
 }
 
@@ -37,7 +37,7 @@ export function robotConfigFromPreset(preset: RobotPreset): Omit<RobotConfig, "a
     maxSpeed: preset.maxSpeed,
     maxAccel: preset.maxAccel,
     maxTurnRate: preset.maxTurnRate,
-    launchIntervalS: preset.launchIntervalS,
+    launchCycleS: preset.launchCycleS,
     preset,
   };
 }
@@ -487,7 +487,7 @@ export class Robot {
     for (const e of [...elements.elements]) {
       if (this.hopper.length >= RULES.maxControlledElements) return;
       const nectarOwner = allianceOfNectar(e.kind);
-      if (nectarOwner && nectarOwner !== this.config.alliance) continue;
+      if (nectarOwner && (!this.config.preset.canHandleNectar || nectarOwner !== this.config.alliance)) continue;
       const p = elements.position(e);
       const dx = p.x - x;
       const dy = p.y - y;
@@ -529,13 +529,13 @@ export class Robot {
     const e = elements.spawn(kind, p.x, p.y, p.z, this.launchVelocity());
     e.lastLaunchedBy = this.config.alliance;
     e.launch = this.pose();
-    this.cooldown = this.config.launchIntervalS;
+    this.cooldown = this.config.launchCycleS / 4;
     this.recoil = 1;
     this.onLaunch?.();
     return kind;
   }
 
-  /** Começa uma rajada: lança todo o depósito, um elemento a cada `launchIntervalS`. */
+  /** Começa uma rajada; cada disparo usa um quarto do ciclo configurado. */
   startBurst(enabled: boolean): boolean {
     if (!enabled || this.disabled || this.hopper.length === 0) return false;
     this.burst = true;

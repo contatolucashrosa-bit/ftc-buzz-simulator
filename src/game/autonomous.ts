@@ -57,25 +57,28 @@ export function hiveShot(alliance: "red" | "blue", upSide: 1 | -1, exit: { forwa
   return { x: HIVE.centerX[alliance], y, heading, aim };
 }
 
-export function buildAutoSteps(id: AutoProgramId): AutoStep[] {
+export function buildAutoSteps(id: AutoProgramId, alliance: "red" | "blue" = "red"): AutoStep[] {
+  const s = alliance === "red" ? 1 : -1;
+  const h = alliance === "red" ? 0 : Math.PI;
+  const startY = s * RED_START.y;
   const park: AutoStep[] = [
-    { kind: "goTo", x: -45, y: -50, heading: 0 },
+    { kind: "goTo", x: s * -45, y: s * -50, heading: h },
     // centro em x = -55: o robô fica parcialmente na LOADING ZONE sem tocar a parede (LEAVE continua valendo)
-    { kind: "goTo", x: -55, y: 34, heading: 0 },
+    { kind: "goTo", x: s * -55, y: s * 34, heading: h },
   ];
   switch (id) {
     case "none":
       return [];
     case "leave":
-      return [{ kind: "goTo", x: -50, y: RED_START.y, heading: 0 }];
+      return [{ kind: "goTo", x: s * -50, y: startY, heading: h }];
     case "leavePark":
-      return [{ kind: "goTo", x: -55, y: RED_START.y, heading: 0 }, ...park.slice(1)];
+      return [{ kind: "goTo", x: s * -55, y: startY, heading: h }, ...park.slice(1)];
     case "scorePreload": {
-      // CELL de cima da HIVE vermelha começa do lado da plateia (-y), com a abertura virada para -y.
-      const shot = hiveShot("red", -1, LAUNCH_EXIT);
+      // CELL de cima da HIVE vermelha começa em -y; da azul em +y.
+      const shot = hiveShot(alliance, alliance === "red" ? -1 : 1, LAUNCH_EXIT);
       const aim = shot.aim;
       return [
-        { kind: "goTo", x: -50, y: RED_START.y, heading: 0 },
+        { kind: "goTo", x: s * -50, y: startY, heading: h },
         { kind: "goTo", x: shot.x, y: shot.y, heading: shot.heading },
         { kind: "aim", speed: aim.speed, pitchDeg: aim.pitchDeg },
         { kind: "wait", seconds: 0.4 },

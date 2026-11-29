@@ -1,7 +1,7 @@
 // Buzz Simulator — Criado por Lucas Hochmann Rosa (https://github.com/contatolucashrosa-bit), em parceria com WestSharksFTC #24823.
 // Controlador da partida: liga física, regras, robô, entradas e placar.
 import * as THREE from "three";
-import { RULES, type Alliance } from "../rules/rules";
+import { opponentOf, RULES, type Alliance } from "../rules/rules";
 import { clockAt, formatClock, matchDuration, nectarAllowance, type ClockState } from "../match/clock";
 import { computeScore, emptySnapshot, type MatchScore, type MatchSnapshot } from "../scoring/scoring";
 import { Controls, type ControlState } from "../input/controls";
@@ -69,13 +69,21 @@ export interface JavaView {
 }
 
 export interface BotOptions {
-  /** Parceiro na aliança vermelha. */
+  /** Parceiro na aliança do jogador 1. */
   partner: boolean;
-  /** O parceiro é pilotado por um 2º jogador local (o bot só faz o AUTO dele). */
+  /** O parceiro (ou adversário em 1×1 local) é pilotado por um 2º jogador local. */
   partnerPlayer?: boolean;
-  /** Robôs na aliança azul (0 a 2). */
+  /** Parceiro bot também na aliança adversária (formato 2 × 2 com dois jogadores). */
+  partnerOnOpponent?: boolean;
+  /** Robôs na aliança adversária (0 a 2). */
   opponents: 0 | 1 | 2;
   level: BotLevel;
+  player2Alliance?: Alliance;
+  player2Team?: string;
+  player2Preset?: BotPresetId;
+  player2Auto?: AutoProgramId;
+  player2LaunchCycleS?: number;
+  botLaunchCycleS?: number;
 }
 
 interface BotRobot {
@@ -86,6 +94,7 @@ interface BotRobot {
   label: string;
   /** Pilotado pelo 2º jogador no TELEOP. */
   human: boolean;
+  auto?: AutoRunner;
 }
 
 /** Largada dos bots (G304: tocando a parede da própria aliança, fora da LOADING ZONE). */
@@ -104,10 +113,11 @@ export interface GameOptions {
   quality: Quality;
   autoProgram: AutoProgramId;
   teamNumber: string;
+  alliance?: Alliance;
   eventName: string;
   matchLabel: string;
-  /** Tempo entre lançamentos na rajada (s); depende do mecanismo do robô. */
-  launchIntervalS: number;
+  /** Duração total para quatro disparos (s); o motor divide pelo tamanho padrão da carga. */
+  launchCycleS: number;
   robotPreset: RobotPresetId;
   /** Robô importado na Oficina; o modelo 3D e as medidas vêm do CAD. */
   robotModelId?: string;
@@ -137,7 +147,7 @@ export interface GameView {
   intakeOn: boolean;
   launcherSpeed: number;
   launcherPitch: number;
-  launchIntervalS: number;
+  launchCycleS: number;
   bursting: boolean;
   nectarAvailable: number;
   nectarInArea: number;
@@ -253,6 +263,8 @@ export class Game {
     return new Game(container, options, callbacks, cad, presetModel);
   }
 
+  private readonly playerAlliance: Alliance;
+
   private constructor(
     container: HTMLElement,
     readonly options: GameOptions,
@@ -261,7 +273,8 @@ export class Game {
     private readonly presetModel: (id: BotPresetId) => THREE.Object3D | undefined = () => undefined,
   ) {
     const quality = QUALITY_SETTINGS[options.quality];
-    this.stage = new Stage(container, options.quality, "red");
+    this.playerAlliance = options.alliance ?? "red";
+    this.stage = new Stage(container, options.quality, this.playerAlliance);
     this.physics = createWorld(1 / quality.physicsHz);
     const field = buildField(this.physics, this.stage.scene);
     this.environment = new Environment(this.stage.scene, options.quality);
@@ -283,7 +296,7 @@ export class Game {
       });
     }
     this.robot = new Robot(
-      { ...robotConfigFromPreset(withCadSize(robotPreset(options.robotPreset), cad)), alliance: "red", teamNumber: options.teamNumber, start: RED_START, launchIntervalS: options.launchIntervalS },
+      { ...robotConfigFromPreset(withCadSize(robotPreset(options.robotPreset), cad)), alliance: this.playerAlliance, teamNumber: options.teamNumber, start: BOT_STARTS[this.playerAlliance][0], launchCycleS: options.launchCycleS },
       this.physics,
       this.stage.scene,
       cad?.model ?? this.presetModel(options.robotPreset),
@@ -291,7 +304,7 @@ export class Game {
     this.robot.onLaunch = () => this.sound.launch(this.pan(this.robot.group.position.x));
     this.createBots(options.bots);
     this.stage.setSplitFollow(this.bots.some((bot) => bot.human));
-    this.auto = new AutoRunner(options.mode === "match" ? buildAutoSteps(options.autoProgram) : []);
+    this.auto = new AutoRunner(options.mode === "match" ? buildAutoSteps(options.autoProgram, this.playerAlliance) : []);
     this.stageElements();
     if (options.mode === "practice") this.started = true;
 
@@ -487,23 +500,37 @@ export class Game {
 
   private createBots(options?: BotOptions): void {
     if (!options) return;
-    const wanted: Array<[Alliance, 0 | 1]> = [];
-    if (options.partner || options.partnerPlayer) wanted.push(["red", 1]);
-    for (let i = 0; i < options.opponents; i++) wanted.push(["blue", i as 0 | 1]);
-    wanted.forEach(([alliance, slot], i) => {
-      const presetId = BOT_PRESETS[i % BOT_PRESETS.length];
+    const mine = this.playerAlliance;
+    const opp = opponentOf(mine);
+    const wanted: Array<{ alliance: Alliance; slot: 0 | 1; human: boolean }> = [];
+    if (options.partner) wanted.push({ alliance: mine, slot: 1, human: false });
+    if (options.partnerPlayer) {
+      const p2Alliance = options.player2Alliance ?? mine;
+      const p2Slot: 0 | 1 = p2Alliance === mine ? 1 : 0;
+      wanted.push({ alliance: p2Alliance, slot: p2Slot, human: true });
+      if (options.partnerOnOpponent && p2Alliance === opp) wanted.push({ alliance: opp, slot: 1, human: false });
+    } else {
+      for (let i = 0; i < options.opponents; i++) wanted.push({ alliance: opp, slot: i as 0 | 1, human: false });
+    }
+    let botIndex = 0;
+    for (const { alliance, slot, human } of wanted) {
+      const presetId = human ? (options.player2Preset ?? "generic") : BOT_PRESETS[botIndex % BOT_PRESETS.length];
+      if (!human) botIndex++;
       const preset = ROBOT_PRESETS[presetId];
-      const human = !!options.partnerPlayer && alliance === "red";
-      const label = human ? "JOGADOR 2" : `BOT ${i + 1}`;
+      const label = human ? (options.player2Team?.trim() || "JOGADOR 2") : `BOT ${botIndex}`;
+      const launchCycleS = human
+        ? (options.player2LaunchCycleS ?? preset.launchCycleS)
+        : (options.botLaunchCycleS ?? preset.launchCycleS);
       const robot = new Robot(
-        { ...robotConfigFromPreset(preset), alliance, teamNumber: label, start: BOT_STARTS[alliance][slot] },
+        { ...robotConfigFromPreset(preset), alliance, teamNumber: label, start: BOT_STARTS[alliance][slot], launchCycleS },
         this.physics,
         this.stage.scene,
         this.presetModel(presetId),
       );
       robot.onLaunch = () => this.sound.launch(this.pan(robot.group.position.x));
-      this.bots.push({ robot, brain: new BotBrain(alliance, options.level), alliance, slot, label, human });
-    });
+      const auto = human && this.options.mode === "match" ? new AutoRunner(buildAutoSteps(options.player2Auto ?? "leavePark", alliance)) : undefined;
+      this.bots.push({ robot, brain: new BotBrain(alliance, options.level), alliance, slot, label, human, auto });
+    }
   }
 
   /** O que um bot enxerga: elementos soltos, a própria HIVE e os outros robôs. */
@@ -515,7 +542,7 @@ export class Game {
       hopperCount: () => robot.hopper.length,
       pickups: () =>
         this.elements.elements
-          .filter((e) => e.kind === "pollen" || allianceOfNectar(e.kind) === bot.alliance)
+          .filter((e) => e.kind === "pollen" || (bot.robot.config.preset.canHandleNectar && allianceOfNectar(e.kind) === bot.alliance))
           .map((e) => ({ id: e.id, ...this.elements.position(e) })),
       hiveUpSide: () => this.hives[bot.alliance].logic.upSide,
       launchExit: () => robot.launchExitInfo,
@@ -538,18 +565,37 @@ export class Game {
         this.stepSecondPlayer(bot, dt, enabled);
         continue;
       }
+      if (bot.human && bot.auto) {
+        const drive = enabled
+          ? bot.auto.update(dt, {
+              pose: () => bot.robot.pose(),
+              setAim: (speed, pitchDeg) => {
+                bot.robot.launcherSpeed = speed;
+                bot.robot.launcherPitchDeg = pitchDeg;
+              },
+              launchAll: () => bot.robot.startBurst(enabled),
+              hopperCount: () => bot.robot.hopper.length,
+            })
+          : { forward: 0, strafe: 0, turn: 0 };
+        bot.robot.intakeOn = false;
+        bot.robot.drive(drive, dt, enabled);
+        bot.robot.updateBurst(this.elements, enabled);
+        bot.robot.updateIntake(this.elements, enabled);
+        continue;
+      }
       const out = enabled ? bot.brain.update(dt, this.botWorld(bot, clock, enabled)) : { drive: { forward: 0, strafe: 0, turn: 0 }, intake: false };
       bot.robot.intakeOn = out.intake;
       bot.robot.drive(out.drive, dt, enabled);
       bot.robot.updateBurst(this.elements, enabled);
       bot.robot.updateIntake(this.elements, enabled);
     }
-    // HUMAN PLAYER azul (do simulador) entrega NECTAR quando a regra libera
-    if (this.bots.some((b) => b.alliance === "blue")) {
+    // HUMAN PLAYER da aliança adversária (do simulador) entrega NECTAR quando tem bots lá
+    const opp = opponentOf(this.playerAlliance);
+    if (this.bots.some((b) => !b.human && b.alliance === opp)) {
       this.botNectarTimer -= dt;
-      if (this.botNectarTimer <= 0 && this.nectarAvailable("blue", clock) > 0 && clock.phase !== "pre" && clock.phase !== "post") {
+      if (this.botNectarTimer <= 0 && this.nectarAvailable(opp, clock) > 0 && clock.phase !== "pre" && clock.phase !== "post") {
         this.botNectarTimer = BOT_NECTAR_INTERVAL_S;
-        this.introduceNectar("blue", clock, true);
+        this.introduceNectar(opp, clock, true);
       }
     }
   }
@@ -577,7 +623,7 @@ export class Game {
 
   /** Robôs de cada aliança na ordem do placar (vermelho 1 = jogador). */
   private robotsOf(alliance: Alliance): Robot[] {
-    const list: Robot[] = alliance === "red" ? [this.robot] : [];
+    const list: Robot[] = alliance === this.playerAlliance ? [this.robot] : [];
     for (const bot of [...this.bots].sort((a, b) => a.slot - b.slot)) if (bot.alliance === alliance) list.push(bot.robot);
     return list;
   }
@@ -870,7 +916,7 @@ export class Game {
     this.robot.updateBurst(this.elements, before.robotsEnabled && matchRunning);
     this.robot.updateIntake(this.elements, before.robotsEnabled && matchRunning);
 
-    if (nectar) this.introduceNectar("red", before);
+    if (nectar) this.introduceNectar(this.playerAlliance, before);
 
     this.physics.world.step();
     if (matchRunning && !this.finished) this.elapsed += dt;
@@ -1032,7 +1078,7 @@ export class Game {
       this.elements.remove(e);
       if (owner) {
         this.pools[owner].returned++;
-        if (owner === "red") this.flash("NECTAR saiu do campo e voltou para o HUMAN PLAYER");
+        if (owner === this.playerAlliance) this.flash("NECTAR saiu do campo e voltou para o HUMAN PLAYER");
       } else {
         const inside = FIELD.half - ELEMENTS.pollenRadius - 0.5;
         this.elements.spawn("pollen", Math.max(-inside, Math.min(inside, p.x)), Math.max(-inside, Math.min(inside, p.y)), 4);
@@ -1044,15 +1090,18 @@ export class Game {
   private snapshot(): MatchSnapshot {
     const s = emptySnapshot();
     const clock = this.clock();
+    const endScored = this.options.mode !== "match" || this.finished;
     for (const alliance of ["red", "blue"] as const) {
       const a = s[alliance];
       a.autoHiveTips = this.tips[alliance].auto;
       a.teleopHiveTips = this.tips[alliance].teleop;
-      a.cellElements = this.hives[alliance].elementsInUpCell(this.elements).length;
-      a.gardenElements = this.elements.elements.filter((e) => {
-        const p = this.elements.position(e);
-        return circleTouchesRect(p.x, p.y, e.radius, GARDENS[alliance]);
-      }).length;
+      a.cellElements = endScored ? this.hives[alliance].elementsInUpCell(this.elements).length : 0;
+      a.gardenElements = endScored
+        ? this.elements.elements.filter((e) => {
+            const p = this.elements.position(e);
+            return circleTouchesRect(p.x, p.y, e.radius, GARDENS[alliance]);
+          }).length
+        : 0;
       a.majorFouls = this.fouls.filter((f) => f.alliance === alliance && f.penalty === "major").length;
       a.minorFouls = this.fouls.filter((f) => f.alliance === alliance && f.penalty === "minor").length;
     }
@@ -1163,9 +1212,9 @@ export class Game {
       intakeOn: this.robot.intakeOn || !!this.lastControls?.intakeHeld,
       launcherSpeed: this.robot.launcherSpeed,
       launcherPitch: this.robot.launcherPitchDeg,
-      launchIntervalS: this.robot.config.launchIntervalS,
+      launchCycleS: this.robot.config.launchCycleS,
       bursting: this.robot.bursting,
-      nectarAvailable: this.nectarAvailable("red", clock),
+      nectarAvailable: this.nectarAvailable(this.playerAlliance, clock),
       nectarInArea: this.pools.red.staged + this.pools.red.returned,
       nectarOffField: { red: this.pools.red.staged + this.pools.red.returned, blue: this.pools.blue.staged + this.pools.blue.returned },
       cameraLabel: CAMERA_LABELS[this.stage.mode],
@@ -1177,8 +1226,8 @@ export class Game {
       hiveRect: this.stage.splitFollow && this.stage.mode === "follow" ? null : this.stage.screenRect(HIVE_POINTS),
       teamNumber: this.options.teamNumber,
       teams: {
-        red: [this.options.teamNumber, ...this.bots.filter((b) => b.alliance === "red").map((b) => b.label)],
-        blue: this.bots.filter((b) => b.alliance === "blue").sort((a, b) => a.slot - b.slot).map((b) => b.label),
+        red: [...(this.playerAlliance === "red" ? [this.options.teamNumber] : []), ...this.bots.filter((b) => b.alliance === "red").sort((a, b) => a.slot - b.slot).map((b) => b.label)],
+        blue: [...(this.playerAlliance === "blue" ? [this.options.teamNumber] : []), ...this.bots.filter((b) => b.alliance === "blue").sort((a, b) => a.slot - b.slot).map((b) => b.label)],
       },
       eventName: this.options.eventName,
       matchLabel: this.options.matchLabel,

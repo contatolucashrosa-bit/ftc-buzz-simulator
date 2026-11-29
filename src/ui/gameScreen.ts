@@ -2,15 +2,13 @@
 // Tela de jogo: canvas 3D + Score Overlay + HUD + pausa + resultado.
 import { Game, type GameOptions, type GameView } from "../game/game";
 import { recordMatchPlayed } from "../config/app";
-import { ICON_CELL, ICON_NECTAR, ICON_POLLINATOR, ICON_ROBOT, ICON_SWARM } from "./icons";
+import { ICON_CELL, ICON_NECTAR, ICON_POLLINATOR, ICON_SWARM } from "./icons";
 import { escapeHtml } from "./dom";
 import { robotPreset } from "../config/robotPresets";
 import type { AllianceScore } from "../scoring/scoring";
 import { previousBest, rankTeams, recordFromScore, saveRecord } from "../match/history";
 import { REPLAY_SECONDS } from "../game/replay";
-
-/** Pasta dos arquivos de marca; respeita a base do build (hospedagem em subpasta). */
-const BRAND = `${import.meta.env.BASE_URL}branding`;
+import { renderBreakdownTable, renderFinalScreen, type ScoreboardTeamRow } from "./scoreboard";
 import { playAbortSound } from "../render/audio";
 
 /** Ícones da barra de ferramentas da partida (traço simples, herdam a cor do botão). */
@@ -153,7 +151,7 @@ function revealResults(modal: HTMLElement, alreadyShown: boolean): void {
     modal.classList.add("revealed");
     return;
   }
-  const rows = [...modal.querySelectorAll<HTMLElement>(".result-table tbody tr, .final-score-row")];
+  const rows = [...modal.querySelectorAll<HTMLElement>(".result-table tbody tr, .final-score-row, .final-screen .tr")];
   rows.forEach((row, i) => row.style.setProperty("--i", String(i)));
   modal.classList.add("revealing");
   const totals = [...modal.querySelectorAll<HTMLElement>("[data-total]")];
@@ -171,47 +169,6 @@ function revealResults(modal: HTMLElement, alreadyShown: boolean): void {
   }, 33);
 }
 
-function resultRows(view: GameView): string {
-  const r = view.score.red;
-  const b = view.score.blue;
-  const row = (label: string, ref: string, red: number, blue: number) =>
-    `<tr><td>${label} <small>${ref}</small></td><td class="red">${red}</td><td class="blue">${blue}</td></tr>`;
-  const rp = (s: AllianceScore) =>
-    [s.swarm.achieved && "SWARM", s.pollinator1.achieved && "POLLINATOR 1", s.pollinator2.achieved && "POLLINATOR 2"].filter(Boolean).join(", ") || "—";
-  return `
-    <table class="result-table">
-      <thead><tr><th>Conquista</th><th class="red">Vermelha</th><th class="blue">Azul</th></tr></thead>
-      <tbody>
-        ${row("LEAVE (AUTO)", "3 cada", r.autoLeavePoints, b.autoLeavePoints)}
-        ${row("PARK (AUTO)", "5 cada", r.autoParkPoints, b.autoParkPoints)}
-        ${row("HIVE TIP (AUTO)", "20 cada", r.autoHivePoints, b.autoHivePoints)}
-        ${row("HIVE TIP (TELEOP)", "20 cada", r.teleopHivePoints, b.teleopHivePoints)}
-        ${row("Elementos na CELL", "2 cada", r.teleopCellPoints, b.teleopCellPoints)}
-        ${row("FLOWERS (dona + bônus)", "2 cada + 5", r.teleopFlowerPoints, b.teleopFlowerPoints)}
-        ${row("GARDEN", "1 cada", r.teleopGardenPoints, b.teleopGardenPoints)}
-        ${row("PARK (fim)", "5 cada", r.teleopParkPoints, b.teleopParkPoints)}
-        ${row("Faltas da adversária", "MINOR 5 / MAJOR 20", r.foulPointsReceived, b.foulPointsReceived)}
-        <tr class="total"><td>Total</td><td class="red">${r.total}</td><td class="blue">${b.total}</td></tr>
-        <tr><td>RANKING POINTS <small>${escapeHtml(rp(r))} | ${escapeHtml(rp(b))}</small></td><td class="red">${r.rankingPoints}</td><td class="blue">${b.rankingPoints}</td></tr>
-      </tbody>
-    </table>
-    <p><small>Pontuação conforme a Tabela 10-2 (p.89) do manual BIOBUZZ TU07.</small></p>`;
-}
-
-function finalResultRows(view: GameView): string {
-  const r = view.score.red;
-  const b = view.score.blue;
-  const row = (label: string, red: number, blue: number) =>
-    `<div class="final-score-row"><span class="red">${red}</span><strong>${label}</strong><span class="blue">${blue}</span></div>`;
-  return `<div class="final-score-table" aria-label="Resumo da pontuação final">
-    ${row("LEAVE & PARK", r.autoLeavePoints + r.autoParkPoints + r.teleopParkPoints, b.autoLeavePoints + b.autoParkPoints + b.teleopParkPoints)}
-    ${row("HIVE", r.autoHivePoints + r.teleopHivePoints + r.teleopCellPoints, b.autoHivePoints + b.teleopHivePoints + b.teleopCellPoints)}
-    ${row("FLOWER", r.teleopFlowerPoints, b.teleopFlowerPoints)}
-    ${row("GARDEN", r.teleopGardenPoints, b.teleopGardenPoints)}
-    ${row("FALTAS", r.foulPointsReceived, b.foulPointsReceived)}
-  </div>`;
-}
-
 function finalConfetti(): string {
   return `<div class="final-confetti" aria-hidden="true">${Array.from({ length: 56 }, (_, i) => {
     const hue = [7, 43, 188, 205, 278][i % 5];
@@ -221,13 +178,6 @@ function finalConfetti(): string {
     const size = 5 + (i % 4) * 2;
     return `<i style="--x:${left}%;--delay:${delay}s;--duration:${duration}s;--size:${size}px;--hue:${hue}deg"></i>`;
   }).join("")}</div>`;
-}
-
-function resultRpHtml(score: AllianceScore): string {
-  const matchRp = score.result === "win" ? 3 : score.result === "tie" ? 1 : 0;
-  const matchLabel = score.result === "win" ? "Vitória: 3 RP" : score.result === "tie" ? "Empate: 1 RP" : "Sem RP por resultado";
-  const resultIcon = `<div class="ov-icon ${matchRp ? "on" : ""}" title="${matchLabel}" aria-label="${matchLabel}">${ICON_ROBOT}<span class="ov-prog">${matchRp} RP</span></div>`;
-  return `${bonusHtml(score)}${resultIcon}`;
 }
 
 export async function mountGameScreen(root: HTMLElement, options: GameOptions, actions: GameScreenActions): Promise<() => void> {
@@ -486,10 +436,23 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
     matchOver = true;
     recordMatchPlayed();
     // a equipe do jogador é a aliança vermelha (treino solo)
-    const record = recordFromScore(view.score.red, { team: options.teamNumber, eventName: options.eventName, robot: robot.label, autoProgram: options.autoProgram });
+    const record = recordFromScore(view.score.red, {
+      team: options.teamNumber,
+      eventName: options.eventName,
+      robot: robot.label,
+      autoProgram: options.autoProgram,
+      scoreboard: {
+        matchLabel: options.matchLabel,
+        red: view.score.red,
+        blue: view.score.blue,
+        teams: view.teams,
+        fouls: view.fouls.map((f) => ({ clock: f.clock, rule: f.rule, text: f.text, penalty: f.penalty, alliance: f.alliance })),
+      },
+    });
     const history = saveRecord(record);
     const best = previousBest(history, options.teamNumber, record.id);
     const ranking = rankTeams(history);
+    const prevRanking = rankTeams(history.slice(0, -1));
     const position = ranking.find((r) => r.team === options.teamNumber);
     // a revelação animada acontece só na primeira vez (voltar do replay mostra tudo pronto)
     let resultsRevealed = false;
@@ -498,35 +461,39 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
       const b = view.score.blue;
       const redWon = r.total > b.total;
       const blueWon = b.total > r.total;
-      const teamRows = (alliance: "red" | "blue") => view.teams[alliance].map((team) => {
-        const teamRank = ranking.find((row) => row.team === team)?.rank;
-        return `<div class="final-team"><span class="final-team-number">${escapeHtml(team)}</span><span class="final-team-rank">${teamRank ? `#${teamRank}` : "—"}</span><span class="final-team-trend" aria-label="Tendência não disponível">—</span></div>`;
-      }).join("") || `<div class="final-team"><span class="final-team-number">${alliance === "red" ? escapeHtml(options.teamNumber) : "—"}</span><span class="final-team-rank">—</span><span class="final-team-trend">—</span></div>`;
-      const trophy = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 7h20v7h9v6c0 8-5 13-12 14-1 3-3 5-5 6v3h10v4H12v-4h10v-3c-2-1-4-3-5-6C10 33 5 28 5 20v-6h9V7Zm-5 11c0 5 2 8 6 10V18H9Zm30 0h-6v10c4-2 6-5 6-10Z"/></svg>`;
+      const teamRows = (alliance: "red" | "blue"): ScoreboardTeamRow[] => {
+        const list = view.teams[alliance].length ? view.teams[alliance] : [alliance === "red" ? options.teamNumber : "—"];
+        return list.map((team) => {
+          const cur = ranking.find((row) => row.team === team)?.rank;
+          const prev = prevRanking.find((row) => row.team === team)?.rank;
+          const arrow = cur && prev ? (cur < prev ? "↑" : cur > prev ? "↓" : "-") : "-";
+          return { team, rank: cur, arrow };
+        });
+      };
       showModal(
         `${redWon || blueWon ? finalConfetti() : ""}
-         <header class="final-topbar"><span class="final-mark"><img src="${BRAND}/first-horizontal.png" alt="FIRST"><b>CANOPY</b></span><h2>${escapeHtml(options.matchLabel)}</h2><span class="final-game-mark"><img src="${BRAND}/biobuzz-rtx-wordmark.svg" alt="BIOBUZZ apresentado por RTX"></span></header>
-         <main class="final-layout">
-           <aside class="final-side red ${redWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("red")}</div><div class="final-rp"><span>RANKING POINTS · ${r.rankingPoints}</span><div>${resultRpHtml(r)}</div></div></aside>
-           <section class="final-total red"><span>Vermelha</span><strong data-total="${r.total}">${r.total}</strong></section>
-           <section class="final-total blue"><span>Azul</span><strong data-total="${b.total}">${b.total}</strong></section>
-           <aside class="final-side blue ${blueWon ? "winner" : ""}"><div class="final-winbox">${trophy}<span>VENCEDORA</span></div><div class="final-teams">${teamRows("blue")}</div><div class="final-rp"><span>RANKING POINTS · ${b.rankingPoints}</span><div>${resultRpHtml(b)}</div></div></aside>
-           <section class="final-center">${finalResultRows(view)}<div class="final-match-rp"><span>${r.result === "win" ? 3 : r.result === "tie" ? 1 : 0}</span><strong>RP DE VITÓRIA / EMPATE</strong><span>${b.result === "win" ? 3 : b.result === "tie" ? 1 : 0}</span></div><button class="final-more" type="button" data-m="details">Clique aqui<br>para mais detalhes</button></section>
-         </main>
-         <details class="final-extra" data-result-details><summary>Detalhamento completo</summary><div>${resultRows(view)}${view.fouls.length ? `<h3>Faltas registradas</h3><ul>${view.fouls.map((f) => `<li>${escapeHtml(f.clock)} — ${escapeHtml(f.rule)}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || r.total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${r.total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</div></details>
-         <footer class="final-footer"><span class="final-footer-brand"><img src="${BRAND}/ftc-horizontal-reverse.svg" alt="FIRST Tech Challenge"></span><span class="final-event-name">${escapeHtml(options.eventName)} · placar local do Buzz Simulator</span><div class="actions">
+         ${renderFinalScreen({
+           matchLabel: options.matchLabel,
+           eventName: options.eventName,
+           red: r,
+           blue: b,
+           teams: { red: teamRows("red"), blue: teamRows("blue") },
+           winner: redWon ? "r" : blueWon ? "b" : "",
+         })}
+         <div class="final-actions-bar">
            <button class="btn btn-primary" data-m="again">Jogar de novo</button>
            <button class="btn btn-secondary" data-m="replay">Ver replay (${REPLAY_SECONDS} s)</button>
            <button class="btn btn-secondary" data-m="ranking">Ranking</button>
            <button class="btn btn-secondary" data-m="exit">Início</button>
-         </div></footer>`,
+         </div>
+         <div class="final-extra" data-result-details hidden><div>${renderBreakdownTable(r, b)}${view.fouls.length ? `<h3>Faltas registradas</h3><ul>${view.fouls.map((f) => `<li>${escapeHtml(f.clock)} — ${escapeHtml(f.rule)}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || r.total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${r.total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</div></div>`,
         (el) => {
           el.querySelector('[data-m="again"]')!.addEventListener("click", () => actions.restart(options));
           el.querySelector('[data-m="replay"]')!.addEventListener("click", () => openReplay(showResults));
           el.querySelector('[data-m="details"]')!.addEventListener("click", () => {
-            const details = el.querySelector<HTMLDetailsElement>("[data-result-details]")!;
-            details.open = true;
-            details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            const details = el.querySelector<HTMLElement>("[data-result-details]")!;
+            details.hidden = !details.hidden;
+            if (!details.hidden) details.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
           revealResults(el.querySelector<HTMLElement>(".modal")!, resultsRevealed);
           resultsRevealed = true;
@@ -670,7 +637,9 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
       .join("");
     q("[data-intake]").textContent = view.intakeOn ? "coletando" : "parado";
     q("[data-launcher]").textContent = `${view.launcherSpeed.toFixed(1)} m/s · ${Math.round(view.launcherPitch)}°`;
-    q("[data-burst]").textContent = `${view.launchIntervalS.toFixed(2).replace(".", ",")} s entre bolas${view.bursting ? " · lançando…" : ""}`;
+    const cycle = view.launchCycleS.toFixed(2).replace(".", ",");
+    const shotInterval = (view.launchCycleS / 4).toFixed(2).replace(".", ",");
+    q("[data-burst]").textContent = `Ciclo ${cycle} s/4 · ${shotInterval} s por elemento${view.bursting ? " · lançando…" : ""}`;
     q("[data-nectar]").textContent = `${view.nectarAvailable} de ${view.nectarInArea} na área`;
     q("[data-camera]").textContent = view.cameraLabel;
     q("[data-drive]").textContent = view.relativeDrive ? "relativa à câmera" : "relativa ao robô";
