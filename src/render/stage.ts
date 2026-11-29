@@ -55,6 +55,7 @@ export class Stage {
   private gtao: GTAOPass | null = null;
   mode: CameraMode = "audience";
   splitFollow = false;
+  private availableCameras: CameraMode[] = ["audience", "driver", "follow", "top", "free"];
   readonly followOrbit: FollowOrbit = { ...DEFAULT_ORBIT };
   readonly secondFollowOrbit: FollowOrbit = { ...DEFAULT_ORBIT };
   private readonly orbit: OrbitControls;
@@ -172,8 +173,8 @@ export class Stage {
   }
 
   cycleCamera(): CameraMode {
-    const order: CameraMode[] = ["audience", "driver", "follow", "top", "free"];
-    this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
+    const index = this.availableCameras.indexOf(this.mode);
+    this.mode = this.availableCameras[(index + 1 + this.availableCameras.length) % this.availableCameras.length];
     this.applyCamera();
     this.updateSplitLabels();
     this.resize();
@@ -181,10 +182,23 @@ export class Stage {
   }
 
   setCamera(mode: CameraMode): void {
+    if (!this.availableCameras.includes(mode)) return;
     this.mode = mode;
     this.applyCamera();
     this.updateSplitLabels();
     this.resize();
+  }
+
+  setAvailableCameras(modes: readonly CameraMode[], initial: CameraMode): void {
+    this.availableCameras = [...modes];
+    if (!this.availableCameras.includes(initial)) throw new Error("A câmera inicial precisa estar disponível.");
+    if (!this.availableCameras.includes(this.mode)) this.setCamera(initial);
+  }
+
+  /** Câmeras que podem ocultar personagens quando o robô se aproxima deles. */
+  occlusionCameraPositions(): readonly THREE.Vector3[] {
+    if (this.mode !== "follow") return [];
+    return this.splitFollow ? [this.camera.position, this.secondCamera.position] : [this.camera.position];
   }
 
   setSplitFollow(enabled: boolean): void {
@@ -192,6 +206,16 @@ export class Stage {
     this.splitFollow = enabled;
     this.updateSplitLabels();
     this.resize();
+  }
+
+  setSplitAlliances(first: "red" | "blue", second: "red" | "blue"): void {
+    const labels = this.splitLabels.querySelectorAll("span");
+    for (const [index, alliance] of [first, second].entries()) {
+      const label = labels[index];
+      label.classList.toggle("blue", alliance === "blue");
+      label.classList.toggle("red", alliance === "red");
+      label.textContent = `JOGADOR ${index + 1} · EQUIPE ${alliance === "red" ? "VERMELHA" : "AZUL"}`;
+    }
   }
 
   /** Mouse/toque na câmera "Seguir robô": arrastar gira, roda aproxima, duplo clique volta ao padrão. */

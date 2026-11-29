@@ -740,6 +740,100 @@ html[data-surface="themed"] .site-footer { background: var(--h-bg2); color: var(
 .final-side.blue .final-rp .ov-icon.on { background: var(--first-blue); color: #fff; opacity: 1; }
 .final-rp .ov-icon:not(.on) .ov-prog { background: rgba(0, 0, 0, 0.55); color: #d7d5d6; }
 
+/* Resultado em 16:9 com o visual das alianças estendido até as bordas da tela. */
+.final-result-backdrop {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #231f20 0 7.6%, transparent 7.6% 89%, #fff 89% 100%),
+    linear-gradient(90deg, #701b20 0 50%, #143c59 50% 100%);
+}
+.final-result { width: min(100%, calc((100dvh - 24px) * 16 / 9), 1180px); gap: 0; margin: 0; }
+.final-screen { flex: none; }
+.final-details-layer[hidden] { display: none !important; }
+.final-details-layer {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 2vh, 24px);
+  background: rgba(8, 10, 14, 0.8);
+  backdrop-filter: blur(7px);
+}
+.final-details-panel {
+  width: min(980px, 100%);
+  max-height: 94dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  color: #f5f5f5;
+  background: #171a20;
+  border: 1px solid #545b66;
+  border-top: 5px solid var(--ftc-orange);
+  box-shadow: 0 24px 80px #000b;
+}
+.final-details-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid #373d46; }
+.final-details-heading span { color: #ffb16e; font-size: .68rem; font-weight: 900; letter-spacing: .14em; }
+.final-details-heading h2 { margin: 3px 0 0; font-size: clamp(1rem, 2vw, 1.4rem); font-style: italic; text-transform: uppercase; }
+.final-details-heading .btn { padding: 8px 12px; font-size: .78rem; }
+.final-details-content { min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); gap: 16px; padding: 14px 18px; }
+.final-details-score { min-width: 0; }
+.final-details-score .result-table { font-size: .84rem; }
+.final-details-score .result-table th { color: #fff; background: #292d34; font-size: .72rem; text-transform: uppercase; }
+.final-details-score .result-table td { padding: 5px 8px; border-color: #3b414b; }
+.final-details-score .result-table .red { color: #ff858b; }
+.final-details-score .result-table .blue { color: #83c3ff; }
+.final-details-score .result-table small { color: #b9bec7; }
+.final-details-score > p { margin: 6px 0 0; color: #aab0ba; font-size: .7rem; }
+.final-details-notes { min-width: 0; padding-left: 14px; border-left: 1px solid #373d46; font-size: .76rem; }
+.final-details-notes h3 { margin: 0 0 8px; color: #ffb16e; font-size: .8rem; font-style: italic; letter-spacing: .06em; text-transform: uppercase; }
+.final-details-notes ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.final-details-notes li { display: grid; gap: 2px; padding: 5px 7px; background: #232831; border-left: 2px solid var(--ftc-orange); }
+.final-details-notes li span, .final-details-notes p { color: #c1c6cf; }
+.final-details-notes .foul-overflow { color: #ffb16e; font-weight: 800; }
+.final-details-notes p { margin: 8px 0 0; }
+.final-details-panel .final-actions-bar { flex-wrap: nowrap; border-radius: 0; border-top: 1px solid #373d46; }
+.final-details-panel .final-actions-bar .btn { min-width: 0; }
+
+/* Painel de controles: os cartões e atalhos distinguem as duas alianças na Dupla. */
+.help { max-width: min(420px, 52vw); padding: 12px; border: 1px solid #59616c; border-top: 3px solid var(--ftc-orange); border-radius: 2px; background: rgba(20, 23, 29, .96); box-shadow: 0 12px 36px #0008; color: #f4f5f7; }
+.help-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.help-heading > div > span { color: #ffb16e; font-size: .62rem; font-weight: 900; letter-spacing: .14em; }
+.help-heading h4 { margin: 2px 0 0; color: #fff; font-size: .92rem; font-style: italic; }
+.help .panel-close { width: 28px; height: 28px; display: grid; place-items: center; color: #d5d9df; border: 1px solid #48505a; }
+.help .panel-close:hover { color: #fff; border-color: var(--ftc-orange); background: #292d34; }
+.help-players { display: grid; gap: 8px; }
+.help-player { padding: 9px 10px; background: #20242b; border-left: 3px solid var(--first-red); }
+.help-player.blue { border-left-color: var(--first-blue); }
+.help-player h5 { margin: 0 0 7px; font-size: .73rem; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; }
+.help-player.red h5 { color: #ff858b; }
+.help-player.blue h5 { color: #83c3ff; }
+.help-player p { margin: 4px 0 0; color: #d4d8de; font-size: .72rem; line-height: 1.45; }
+.help kbd { display: inline-block; min-width: 23px; padding: 2px 5px; color: #fff; background: #343a44; border: 1px solid #535b67; border-bottom-width: 2px; font: 700 .68rem Roboto, sans-serif; text-align: center; }
+.help-shared { margin: 9px 1px 0; color: #b9c0ca; font-size: .68rem; line-height: 1.45; }
+.help table { border-collapse: collapse; width: 100%; }
+.help td { padding: 4px 5px; border-bottom: 1px solid #353b44; vertical-align: top; }
+.help td:first-child { white-space: nowrap; color: #ffb16e; font-weight: 800; }
+.split-camera-labels span.red { border-left-color: var(--first-red); }
+.split-camera-labels span.blue { border-left-color: var(--first-blue); }
+
+@media (max-width: 700px) {
+  .final-details-panel { max-height: 96dvh; }
+  .final-details-heading { padding: 9px 10px; }
+  .final-details-heading .btn { padding: 6px 8px; }
+  .final-details-content { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 10px; }
+  .final-details-score .result-table { font-size: .7rem; }
+  .final-details-score .result-table td { padding: 3px 5px; }
+  .final-details-notes { padding: 7px 0 0; border-left: 0; border-top: 1px solid #373d46; }
+  .final-details-notes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .final-details-panel .final-actions-bar { gap: 5px; padding: 8px 5px; }
+  .final-details-panel .final-actions-bar .btn { flex: 1; padding: 7px 5px; font-size: .67rem; }
+}
+
 /* Padrão visual compartilhado das páginas Jogar, Oficina, Placares, equipe, FIRST e Sobre. */
 .page-header {
   position: relative;

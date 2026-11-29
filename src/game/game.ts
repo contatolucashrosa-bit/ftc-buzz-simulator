@@ -303,7 +303,12 @@ export class Game {
     );
     this.robot.onLaunch = () => this.sound.launch(this.pan(this.robot.group.position.x));
     this.createBots(options.bots);
-    this.stage.setSplitFollow(this.bots.some((bot) => bot.human));
+    const hasSecondPlayer = this.bots.some((bot) => bot.human);
+    if (hasSecondPlayer) {
+      this.stage.setAvailableCameras(["top", "driver", "follow"], "top");
+      this.stage.setSplitAlliances(this.playerAlliance, this.bots.find((bot) => bot.human)!.alliance);
+    }
+    this.stage.setSplitFollow(hasSecondPlayer);
     this.auto = new AutoRunner(options.mode === "match" ? buildAutoSteps(options.autoProgram, this.playerAlliance) : []);
     this.stageElements();
     if (options.mode === "practice") this.started = true;
@@ -723,11 +728,12 @@ export class Game {
       for (const hive of Object.values(this.hives)) hive.syncVisual();
       if (this.started && !this.paused && !this.finished) this.recordFrame(realDt);
     }
-    // na câmera do piloto, as pessoas da própria ALLIANCE AREA ficam coladas à câmera e tapavam metade do campo
-    this.environment.alliances.red.visible = this.stage.mode !== "driver";
+    const hasSecondPlayer = this.bots.some((bot) => bot.human);
+    for (const alliance of ["red", "blue"] as const) {
+      this.environment.alliances[alliance].visible = hasSecondPlayer || this.stage.mode !== "driver" || alliance !== this.playerAlliance;
+    }
     for (const alliance of ["red", "blue"] as const) this.environment.setNectarStock(alliance, this.pools[alliance].staged + this.pools[alliance].returned);
     // pausado ou em replay, as pessoas param junto com o jogo
-    this.environment.update(this.paused || this.replay ? 0 : realDt, this.stage.camera.position);
     // a câmera do robô segue o modelo (no replay, a pose gravada)
     const g = this.robot.group;
     const secondRobot = this.bots.find((bot) => bot.human)?.robot;
@@ -737,6 +743,7 @@ export class Game {
       secondGroup ? { position: secondGroup.position.clone(), heading: yawOf(secondGroup.quaternion) } : undefined,
       realDt,
     );
+    this.environment.update(this.paused || this.replay ? 0 : realDt, this.stage.occlusionCameraPositions());
     this.stage.render();
 
     if (now - this.lastViewAt > 100) {
@@ -919,6 +926,8 @@ export class Game {
     if (nectar) this.introduceNectar(this.playerAlliance, before);
 
     this.physics.world.step();
+    this.robot.capturePhysicsVelocity();
+    for (const bot of this.bots) bot.robot.capturePhysicsVelocity();
     if (matchRunning && !this.finished) this.elapsed += dt;
     const after = this.clock();
 
@@ -1217,7 +1226,7 @@ export class Game {
       nectarAvailable: this.nectarAvailable(this.playerAlliance, clock),
       nectarInArea: this.pools.red.staged + this.pools.red.returned,
       nectarOffField: { red: this.pools.red.staged + this.pools.red.returned, blue: this.pools.blue.staged + this.pools.blue.returned },
-      cameraLabel: CAMERA_LABELS[this.stage.mode],
+      cameraLabel: this.bots.some((bot) => bot.human) && this.stage.mode === "driver" ? "Vista lateral" : CAMERA_LABELS[this.stage.mode],
       relativeDrive: this.relativeDrive,
       fouls: [...this.fouls],
       messages: this.messages.map((m) => m.text),

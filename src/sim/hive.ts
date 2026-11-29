@@ -137,8 +137,9 @@ export class Hive {
       const desc = RAPIER.ColliderDesc.cuboid(b.hx * INCH, b.hz * INCH, b.hy * INCH)
         .setTranslation(b.cx * INCH, b.cz * INCH, -b.cy * INCH)
         .setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w })
-        .setFriction(0.5)
-        .setRestitution(0.1);
+        .setFriction(0.05)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0);
       physics.world.createCollider(desc, this.body);
 
       const isBar = b.hx === 1 && b.hz === 1;

@@ -313,14 +313,14 @@ export class Environment {
     }
   }
 
-  /** `camera`: posição da câmera; quem estiver colado a ela some, para não tapar a tela (câmera do robô). */
-  update(dt: number, camera?: THREE.Vector3): void {
+  /** Oculta pessoas apenas quando uma câmera de robô chegaria perto o bastante para atravessá-las. */
+  update(dt: number, cameras: readonly THREE.Vector3[] = []): void {
     this.time += dt;
     this.venue?.update(this.time, Math.max(this.cheering.red, this.cheering.blue));
     for (const alliance of ["red", "blue"] as const) {
       this.cheering[alliance] = Math.max(0, this.cheering[alliance] - dt);
       for (const p of this.people[alliance]) {
-        if (camera) p.root.visible = Math.hypot(camera.x - p.root.position.x, camera.z - p.root.position.z) > 0.9;
+        p.root.visible = cameras.every((camera) => Math.hypot(camera.x - p.root.position.x, camera.z - p.root.position.z) > 1.8);
         const cheer = this.cheering[alliance];
         const delivering = Object.values(this.delivery).some((x) => x.person === p && (x.state !== "idle" || x.queue.length > 0));
         if (cheer > 0 && !delivering) {

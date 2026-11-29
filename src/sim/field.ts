@@ -197,7 +197,12 @@ function buildHiveFrame(physics: PhysicsWorld, scene: THREE.Scene, ground: RAPIE
   const addBox = (center: THREE.Vector3, hx: number, hy: number, hz: number, q: THREE.Quaternion, material: THREE.Material, solid = true) => {
     if (solid) {
       physics.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(hx * INCH, hy * INCH, hz * INCH).setTranslation(center.x, center.y, center.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+        RAPIER.ColliderDesc.cuboid(hx * INCH, hy * INCH, hz * INCH)
+          .setTranslation(center.x, center.y, center.z)
+          .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+          .setFriction(0.05)
+          .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+          .setRestitution(0),
         ground,
       );
     }
@@ -219,8 +224,8 @@ function buildHiveFrame(physics: PhysicsWorld, scene: THREE.Scene, ground: RAPIE
     }
     // canto de cima (segura as pernas, a travessa e o eixo da HIVE)
     addBox(toWorld(sx * 12.6, 0, cornerZ + 0.4), 1.6, 2.35, 1.7, none, dark);
-    // barra de base (só visual: fica rente ao piso, presa por baixo dos TILES)
-    addBox(toWorld(sx * footX, 0, 1), half, 1, HIVE.frameDepth / 2, none, mat, false);
+    // A barra inferior é uma peça estrutural contínua e precisa bloquear o robô no campo.
+    addBox(toWorld(sx * footX, 0, 1), half, 1, HIVE.frameDepth / 2, none, mat);
   }
   // travessa do topo, ao longo de x, entre os dois cantos
   addBox(toWorld(0, 0, cornerZ), 12, half, half, none, mat);

@@ -189,6 +189,10 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
     : robot.flowerRetrieval === "servo"
       ? { help: "servo: tirar POLLEN da FLOWER", button: "Servo" }
       : { help: "", button: "" };
+  const isDupla = !!options.bots?.partnerPlayer;
+  const firstAlliance = options.alliance ?? "red";
+  const secondAlliance = options.bots?.player2Alliance ?? firstAlliance;
+  const allianceName = (alliance: "red" | "blue") => alliance === "red" ? "VERMELHA" : "AZUL";
   root.innerHTML = `
     <div class="game" role="application" aria-label="Arena do Buzz Simulator">
       <div class="stage-host"></div>
@@ -251,8 +255,11 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
         </div>
       </div>
       <div class="panel help" data-help hidden>
-        <h4>Controles <button type="button" class="panel-close" data-help-close aria-label="Fechar os controles">×</button></h4>
-        <table>
+        <div class="help-heading"><div><span>GUIA DE PILOTAGEM</span><h4>${isDupla ? "Controles da dupla" : "Controles"}</h4></div><button type="button" class="panel-close" data-help-close aria-label="Fechar os controles">×</button></div>
+        ${isDupla ? `<div class="help-players">
+          <section class="help-player ${firstAlliance}"><h5>Jogador 1 · Aliança ${allianceName(firstAlliance)}</h5><p><kbd>W / S</kbd> frente e ré · <kbd>Q / E</kbd> girar</p><p><kbd>Espaço</kbd> coletar · <kbd>F</kbd> lançar</p>${flowerKey.help ? `<p><kbd>G</kbd> ${flowerKey.help}</p>` : ""}</section>
+          <section class="help-player ${secondAlliance}"><h5>Jogador 2 · Aliança ${allianceName(secondAlliance)}</h5><p><kbd>↑ / ↓</kbd> frente e ré · <kbd>← / →</kbd> girar</p><p><kbd>H</kbd> coletar · <kbd>Y</kbd> lançar</p><p><kbd>U</kbd> ação na FLOWER, se equipada</p></section>
+        </div><p class="help-shared">Na câmera do robô, cada metade segue um jogador. Arraste ou use a roda do mouse em cada metade para ajustar a câmera correspondente.</p>` : `<table>
           <tr><td>W A S D</td><td>${robot.drivetrain === "mecanum" ? "mover" : "W S andar · A D não fazem nada (tração tanque)"}</td></tr>
           <tr><td>Q / E</td><td>girar</td></tr>
           <tr><td>Espaço</td><td>intake (segurar)</td></tr>
@@ -262,8 +269,8 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
           <tr><td>N</td><td>HUMAN PLAYER: NECTAR</td></tr>
           <tr><td>C · O · R · V · M</td><td>câmera · direção · reiniciar · placar · som</td></tr>
           <tr><td>Mouse</td><td>câmera do robô: arrastar gira, roda aproxima</td></tr>
-          <tr><td>Gamepad</td><td>analógicos, LT coleta, RT lança, ${flowerKey.button ? `RB ${flowerKey.button.toLowerCase()},` : ""} Y NECTAR; analógico direito ↕ inclina a câmera do robô, R3 + ↔ gira. No segundo controle, segure R3 para ajustar a visão do Jogador 2.</td></tr>
-        </table>
+          <tr><td>Gamepad</td><td>analógicos, LT coleta, RT lança, ${flowerKey.button ? `RB ${flowerKey.button.toLowerCase()},` : ""} Y NECTAR; analógico direito ↕ inclina a câmera, R3 + ↔ gira.</td></tr>
+        </table>`}
       </div>
       <div class="touch ${isTouch ? "show" : ""}" data-touch>
         <div class="stick" data-stick="move" aria-label="Mover"><div class="knob"></div></div>
@@ -435,8 +442,7 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
   const onFinished = (view: GameView) => {
     matchOver = true;
     recordMatchPlayed();
-    // a equipe do jogador é a aliança vermelha (treino solo)
-    const record = recordFromScore(view.score.red, {
+    const record = recordFromScore(view.score[firstAlliance], {
       team: options.teamNumber,
       eventName: options.eventName,
       robot: robot.label,
@@ -462,7 +468,7 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
       const redWon = r.total > b.total;
       const blueWon = b.total > r.total;
       const teamRows = (alliance: "red" | "blue"): ScoreboardTeamRow[] => {
-        const list = view.teams[alliance].length ? view.teams[alliance] : [alliance === "red" ? options.teamNumber : "—"];
+        const list = view.teams[alliance].length ? view.teams[alliance] : [alliance === firstAlliance ? options.teamNumber : "—"];
         return list.map((team) => {
           const cur = ranking.find((row) => row.team === team)?.rank;
           const prev = prevRanking.find((row) => row.team === team)?.rank;
@@ -480,21 +486,28 @@ export async function mountGameScreen(root: HTMLElement, options: GameOptions, a
            teams: { red: teamRows("red"), blue: teamRows("blue") },
            winner: redWon ? "r" : blueWon ? "b" : "",
          })}
-         <div class="final-actions-bar">
-           <button class="btn btn-primary" data-m="again">Jogar de novo</button>
-           <button class="btn btn-secondary" data-m="replay">Ver replay (${REPLAY_SECONDS} s)</button>
-           <button class="btn btn-secondary" data-m="ranking">Ranking</button>
-           <button class="btn btn-secondary" data-m="exit">Início</button>
-         </div>
-         <div class="final-extra" data-result-details hidden><div>${renderBreakdownTable(r, b)}${view.fouls.length ? `<h3>Faltas registradas</h3><ul>${view.fouls.map((f) => `<li>${escapeHtml(f.clock)} — ${escapeHtml(f.rule)}: ${escapeHtml(f.text)} (${f.penalty === "major" ? "MAJOR" : "MINOR"}, ${f.alliance === "red" ? "vermelha" : "azul"})</li>`).join("")}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || r.total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${r.total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</div></div>`,
+         <div class="final-details-layer" data-details-modal hidden>
+           <section class="final-details-panel" role="dialog" aria-modal="true" aria-label="Detalhes da pontuação">
+             <header class="final-details-heading"><div><span>RESULTADO DA PARTIDA</span><h2>Detalhes da pontuação</h2></div><button class="btn btn-secondary" type="button" data-m="close-details">Voltar ao placar</button></header>
+             <div class="final-details-content" data-result-details>
+               <div class="final-details-score">${renderBreakdownTable(r, b)}</div>
+               <aside class="final-details-notes"><h3>Faltas registradas (${view.fouls.length})</h3>${view.fouls.length ? `<ul>${view.fouls.slice(0, 4).map((f) => `<li><b>${escapeHtml(f.clock)} · ${escapeHtml(f.rule)}</b><span>${escapeHtml(f.text)} · ${f.penalty === "major" ? "MAJOR" : "MINOR"} · aliança ${f.alliance === "red" ? "vermelha" : "azul"}</span></li>`).join("")}${view.fouls.length > 4 ? `<li class="foul-overflow">+ ${view.fouls.length - 4} faltas adicionais contabilizadas no total</li>` : ""}</ul>` : "<p>Nenhuma falta registrada.</p>"}<p>${best === null || view.score[firstAlliance].total > best ? best === null ? "Primeira partida registrada para esta equipe." : `Novo recorde local: ${view.score[firstAlliance].total} pontos (anterior: ${best}).` : `Melhor marca local da equipe: ${best} pontos.`}</p>${position ? `<p>Ranking local: <strong>${position.rank}º de ${ranking.length}</strong> · RS ${position.rankingScore.toFixed(2).replace(".", ",")} · ${position.wins} vitórias, ${position.ties} empates e ${position.losses} derrotas.</p>` : ""}</aside>
+             </div>
+             <div class="final-actions-bar"><button class="btn btn-primary" data-m="again">Jogar de novo</button><button class="btn btn-secondary" data-m="replay">Ver replay (${REPLAY_SECONDS} s)</button><button class="btn btn-secondary" data-m="ranking">Ranking</button><button class="btn btn-secondary" data-m="exit">Início</button></div>
+           </section>
+         </div>`,
         (el) => {
+          el.querySelector('[data-m="details"]')!.addEventListener("click", () => {
+            const details = el.querySelector<HTMLElement>("[data-details-modal]")!;
+            details.hidden = false;
+            details.querySelector<HTMLButtonElement>('[data-m="close-details"]')?.focus();
+          });
+          el.querySelector('[data-m="close-details"]')!.addEventListener("click", () => {
+            el.querySelector<HTMLElement>("[data-details-modal]")!.hidden = true;
+            el.querySelector<HTMLButtonElement>('[data-m="details"]')?.focus();
+          });
           el.querySelector('[data-m="again"]')!.addEventListener("click", () => actions.restart(options));
           el.querySelector('[data-m="replay"]')!.addEventListener("click", () => openReplay(showResults));
-          el.querySelector('[data-m="details"]')!.addEventListener("click", () => {
-            const details = el.querySelector<HTMLElement>("[data-result-details]")!;
-            details.hidden = !details.hidden;
-            if (!details.hidden) details.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          });
           revealResults(el.querySelector<HTMLElement>(".modal")!, resultsRevealed);
           resultsRevealed = true;
           el.querySelector('[data-m="ranking"]')!.addEventListener("click", () => actions.openRanking());

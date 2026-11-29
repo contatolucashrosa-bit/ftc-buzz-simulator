@@ -161,7 +161,11 @@ export class Robot {
     );
     const chassisMass = config.massKg * 0.8;
     physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(this.halfLength * INCH, (CHASSIS_HEIGHT / 2) * INCH, this.halfWidth * INCH).setMass(chassisMass).setFriction(0.05).setRestitution(0.05),
+      RAPIER.ColliderDesc.cuboid(this.halfLength * INCH, (CHASSIS_HEIGHT / 2) * INCH, this.halfWidth * INCH)
+        .setMass(chassisMass)
+        .setFriction(0.05)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0),
       this.body,
     );
     // Acima do chassi: as zonas medidas no CAD (starter bots) ou, sem elas, a torre do lançador no meio do robô.
@@ -170,7 +174,9 @@ export class Robot {
         RAPIER.ColliderDesc.cuboid((box.length / 2) * INCH, (box.height / 2) * INCH, (box.width / 2) * INCH)
           .setTranslation(box.x * INCH, (box.height / 2 + CHASSIS_HEIGHT / 2) * INCH, 0)
           .setMass((config.massKg - chassisMass) / this.upperBoxes().length)
-          .setFriction(0.1),
+          .setFriction(0.05)
+          .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+          .setRestitution(0),
         this.body,
       );
     }
@@ -457,12 +463,6 @@ export class Robot {
     this.body.setLinvel({ x: this.velocity.x, y: current.y, z: this.velocity.y }, true);
     this.body.setAngvel({ x: 0, y: turn * this.config.maxTurnRate, z: 0 }, true);
 
-    // Se bater em algo, a física reduz a velocidade real; acompanha para não "acumular" empurrão.
-    const real = this.body.linvel();
-    this.velocity.set(
-      Math.abs(real.x) < Math.abs(this.velocity.x) ? real.x : this.velocity.x,
-      Math.abs(real.z) < Math.abs(this.velocity.y) ? real.z : this.velocity.y,
-    );
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.servoCooldown = Math.max(0, this.servoCooldown - dt);
     if (this.servoArm) {
@@ -471,6 +471,12 @@ export class Robot {
       const swing = Math.sin((this.servoTime / SERVO_SWING_S) * Math.PI);
       this.servoArm.rotation.z = SERVO_REST - swing * 1.9;
     }
+  }
+
+  /** Incorpora a velocidade resolvida pelo Rapier para não reaplicar empurrão após uma colisão. */
+  capturePhysicsVelocity(): void {
+    const velocity = this.body.linvel();
+    this.velocity.set(velocity.x, velocity.z);
   }
 
   /** POLLEN parado dentro do anel de baixo de uma FLOWER (o "bolso" de retirada). */
